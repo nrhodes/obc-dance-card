@@ -2034,11 +2034,13 @@ header switcher alone, with every screen scoped to the chosen club.
 - **"Clubs shown"** (Neil: "a way to see only one club, or better a subset — I may
   be an associate member of a club yet rarely play there"). Checkboxes at the top
   of My card and Calendar choose which clubs are merged. One choice serves both
-  screens and is remembered per person on the device (`obc.hiddenClubs.{uid}`);
-  the *hidden* set is stored, so a club joined later shows by default. At least
-  one club is always shown. A hidden club stays reachable through the header
-  switcher. Not yet synced between devices — that needs a person-level preference
-  and a callable.
+  screens and is saved on the person's account, so it is the same on every
+  device (Neil): `users/{uid}.hiddenClubIds`, written only by the person-level
+  callable `setHiddenClubs({ hiddenClubIds })`, which keeps only clubs the caller
+  belongs to and refuses to hide them all. The *hidden* set is stored, so a club
+  joined later shows by default. A hidden club stays reachable through the header
+  switcher. Hiding is display only: it changes no membership, notification or
+  calendar feed.
 - **How the merge works.** Each club's card and calendar are built by the
   single-club functions from that club's data alone (ids collide across clubs,
   so sessions are never pooled) and the results are laid side by side

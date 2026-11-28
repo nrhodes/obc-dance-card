@@ -6,11 +6,9 @@
  */
 import { useContext, useMemo } from 'react';
 import type { ClubId } from '@obc/shared';
-import { AuthContext } from '../../auth/AuthContext';
 import { useEffectiveMember } from '../../admin/useEffectiveMember';
 import { useProgramme } from '../../programme/useProgramme';
 import { useMyEntries } from '../../entries/useMyEntries';
-import { useEntryTeams } from '../../teams/useEntryTeams';
 import { useClub, useClubs } from '../useClub';
 import type { ClubChoice } from '../ClubContext';
 import { OtherClubsContext, type ClubCardData } from './OtherClubsContext';
@@ -32,16 +30,12 @@ export interface MergedClubs {
 
 export function useMergedClubs(): MergedClubs {
   const cp = useClub();
-  // Read directly rather than through `useAuth`, which insists on a provider:
-  // only the team names on My card need the cohort, and the Calendar does not.
-  const member = useContext(AuthContext)?.member;
   const actingAs = useEffectiveMember().onBehalfOfMemberId;
   const { clubs: myClubs, currentClubId, shownClubIds } = useClubs();
   const others = useContext(OtherClubsContext);
 
   const { years, weekdays, series, sessions, loading: programmeLoading, error: programmeError } = useProgramme();
   const { entries, loading: entriesLoading, error: entriesError } = useMyEntries();
-  const teams = useEntryTeams(cp, entries, member?.cohort);
 
   const current = useMemo<ClubCardData>(
     () => ({
@@ -51,11 +45,13 @@ export function useMergedClubs(): MergedClubs {
       series,
       sessions,
       entries,
-      teams,
+      // The current club's teams are only wanted by My card, which reads
+      // them itself (`HomeScreen`) — the Calendar never needs them.
+      teams: [],
       loading: programmeLoading || entriesLoading,
       error: programmeError ?? entriesError,
     }),
-    [cp, years, weekdays, series, sessions, entries, teams, programmeLoading, entriesLoading, programmeError, entriesError],
+    [cp, years, weekdays, series, sessions, entries, programmeLoading, entriesLoading, programmeError, entriesError],
   );
 
   return useMemo(() => {

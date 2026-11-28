@@ -16,7 +16,8 @@ import { findClashes, mergeCardGroups, mergePastRows, type ClubSlice, type Merge
 import { SubscriptionError } from '../components/SubscriptionError';
 import { ClubBadge } from '../components/ClubBadge';
 import { ClubFilter } from '../components/ClubFilter';
-import { useClubs } from '../club/useClub';
+import { useClub, useClubs } from '../club/useClub';
+import { useEntryTeams } from '../teams/useEntryTeams';
 import { useMergedClubs } from '../club/merged/useMergedClubs';
 import { sessionPath } from '../club/sessionPath';
 
@@ -35,8 +36,14 @@ export function HomeScreen() {
   // Plan §21 B14.6: the card merges every club the person has chosen to
   // show. For a one-club person that is their club, and nothing below adds
   // anything to what they saw before clubs existed.
-  const { clubs, multi, canFilter, loading, error: entriesError, labelOf } = useMergedClubs();
+  const { clubs: mergedClubs, current, multi, canFilter, loading, error: entriesError, labelOf } = useMergedClubs();
   const { currentClubId } = useClubs();
+  // Team names for the current club's entries; the other clubs bring their own.
+  const currentTeams = useEntryTeams(useClub(), current.entries, member?.cohort);
+  const clubs = useMemo(
+    () => mergedClubs.map((c) => (c.clubId === currentClubId ? { ...c, teams: currentTeams } : c)),
+    [mergedClubs, currentClubId, currentTeams],
+  );
 
   const [pastOpen, setPastOpen] = useState(false);
 

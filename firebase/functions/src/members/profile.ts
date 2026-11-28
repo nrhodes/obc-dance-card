@@ -17,6 +17,9 @@ import {
   type UnregisterDeviceInput,
   type UpdateMyContactInput,
   type UpdateMyPrefsInput,
+  SetHiddenClubsInputSchema,
+  type SetHiddenClubsInput,
+  type UserDoc,
 } from '@obc/shared';
 import { db } from '../lib/admin.js';
 import { callableOptions } from '../lib/callable.js';
@@ -58,6 +61,37 @@ export async function updateMyPrefsHandler(
 }
 
 export const updateMyPrefs = onCall(callableOptions, updateMyPrefsHandler);
+
+/**
+ * `setHiddenClubs` (plan §21 B14.6): which of the caller's clubs the merged
+ * My card and Calendar leave out. A display preference on `users/{uid}` —
+ * it grants and removes nothing, and hiding a club changes no membership.
+ *
+ * Only clubs the caller is an active member of are kept, and never all of
+ * them: at least one club always stays shown.
+ */
+export async function setHiddenClubsHandler(
+  req: CallableRequest<SetHiddenClubsInput>,
+): Promise<{ ok: true; hiddenClubIds: string[] }> {
+  const input = parseInput(SetHiddenClubsInputSchema, req.data);
+  const caller = await requireUser(req);
+  const ref = db.doc(paths.user(caller.uid));
+
+  const hiddenClubIds = await db.runTransaction(async (tx) => {
+    const user = (await tx.get(ref)).data() as UserDoc | undefined;
+    const mine = user?.clubIds ?? [];
+    const hidden = mine.filter((id) => input.hiddenClubIds.includes(id));
+    if (mine.length > 0 && hidden.length === mine.length) {
+      throw new HttpsError('failed-precondition', 'At least one club must stay shown.');
+    }
+    tx.set(ref, { id: caller.uid, hiddenClubIds: hidden, updatedAt: new Date().toISOString() }, { merge: true });
+    return hidden;
+  });
+
+  return { ok: true, hiddenClubIds };
+}
+
+export const setHiddenClubs = onCall(callableOptions, setHiddenClubsHandler);
 
 export async function registerDeviceHandler(
   req: CallableRequest<RegisterDeviceInput>,

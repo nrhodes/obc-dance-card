@@ -37,15 +37,14 @@ export function storeClub(uid: string, clubId: ClubId): void {
 
 /* ----------------------- which clubs the merged views show ---------------------- */
 
-const HIDDEN_KEY_PREFIX = 'obc.hiddenClubs.';
-
 /**
  * The clubs to merge into My card and Calendar: every club the person
  * belongs to except the ones they have hidden — but never none. If hiding
  * would leave nothing (they left the only club they kept), all are shown.
  *
- * What is stored is the HIDDEN set, not the shown one, so a club the person
- * joins later appears without their having to find a setting.
+ * What is stored (on the person's account, `users/{uid}.hiddenClubIds`) is
+ * the HIDDEN set, not the shown one, so a club the person joins later
+ * appears without their having to find a setting.
  */
 export function resolveShownClubs(clubIds: readonly ClubId[], hidden: readonly ClubId[]): ClubId[] {
   const shown = clubIds.filter((id) => !hidden.includes(id));
@@ -64,22 +63,4 @@ export function withClubShown(
   if (current.length === 1 && current[0] === clubId) return [...hidden];
   // Rebuilt from what is on screen, so a stale stored id (a club since left) is dropped.
   return clubIds.filter((id) => id === clubId || !current.includes(id));
-}
-
-export function readHiddenClubs(uid: string): ClubId[] {
-  try {
-    const raw = window.localStorage.getItem(HIDDEN_KEY_PREFIX + uid);
-    const parsed: unknown = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed.filter((v): v is ClubId => typeof v === 'string') : [];
-  } catch {
-    return []; // storage blocked or corrupt: show everything
-  }
-}
-
-export function storeHiddenClubs(uid: string, hidden: readonly ClubId[]): void {
-  try {
-    window.localStorage.setItem(HIDDEN_KEY_PREFIX + uid, JSON.stringify(hidden));
-  } catch {
-    // storage blocked: the choice lasts for this page load only
-  }
 }

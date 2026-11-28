@@ -8,7 +8,7 @@
  * the choice is remembered per person on this device.
  *
  * The person-centred screens (My card, Calendar) merge the clubs the person
- * has chosen to show (`shownClubIds`, remembered per person on this device);
+ * has chosen to show (`shownClubIds`, saved on their account);
  * every other screen shows the current club only.
  *
  * Sits above `AuthProvider`, because that provider reads the person's
@@ -17,20 +17,18 @@
  * rendered: showing the default club for a moment would tell a member of
  * another club that they are not a member at all.
  */
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { onAuthStateChanged } from 'firebase/auth';
 import { doc, getDoc, onSnapshot } from 'firebase/firestore';
 import { clubPaths, paths, type Club, type ClubId, type UserDoc } from '@obc/shared';
-import { setCurrentClubId } from '../api';
+import { setCurrentClubId, setHiddenClubs } from '../api';
 import { auth, db } from '../firebase';
 import { ClubContext, ClubsContext, type ClubsState } from './ClubContext';
 import {
   chooseClub,
-  readHiddenClubs,
   readStoredClub,
   resolveShownClubs,
   storeClub,
-  storeHiddenClubs,
   withClubShown,
 } from './clubChoice';
 
@@ -45,6 +43,8 @@ interface Memberships {
   /** The uid these belong to — stale results for a previous user are ignored. */
   uid: string;
   clubIds: ClubId[];
+  /** `users/{uid}.hiddenClubIds`: the account's "Clubs shown" choice. */
+  hiddenClubIds: ClubId[];
 }
 
 export function ClubProvider({ children }: { children: ReactNode }) {
@@ -53,25 +53,29 @@ export function ClubProvider({ children }: { children: ReactNode }) {
   const [memberships, setMemberships] = useState<Memberships | null>(null);
   const [selected, setSelected] = useState<ClubId | null>(null);
   const [labels, setLabels] = useState<Record<ClubId, ClubLabel>>({});
-  const [hidden, setHidden] = useState<ClubId[]>([]);
+  /**
+   * A "Clubs shown" change the person has just made, shown at once while the
+   * server saves it; cleared when the account's copy arrives (or the save fails).
+   */
+  const [pendingHidden, setPendingHidden] = useState<ClubId[] | null>(null);
 
   useEffect(() => onAuthStateChanged(auth, (u) => setUid(u?.uid ?? null)), []);
 
   useEffect(() => {
     if (!uid) return;
     setSelected(readStoredClub(uid));
-    setHidden(readHiddenClubs(uid));
+    setPendingHidden(null);
     return onSnapshot(
       doc(db, paths.user(uid)),
       (snap) => {
-        const clubIds = (snap.data() as UserDoc | undefined)?.clubIds ?? [];
-        setMemberships({ uid, clubIds });
+        const user = snap.data() as UserDoc | undefined;
+        setMemberships({ uid, clubIds: user?.clubIds ?? [], hiddenClubIds: user?.hiddenClubIds ?? [] });
       },
       (err) => {
         // Could not read the index: carry on with the default club rather than
         // block the whole app. `AuthProvider` reports any real problem.
         console.error('subscription_failed', 'user_clubs', err.code);
-        setMemberships({ uid, clubIds: [] });
+        setMemberships({ uid, clubIds: [], hiddenClubIds: [] });
       },
     );
   }, [uid]);
@@ -123,15 +127,36 @@ export function ClubProvider({ children }: { children: ReactNode }) {
     [uid],
   );
 
+  const savedHidden = useMemo(
+    () => (uid && memberships?.uid === uid ? memberships.hiddenClubIds : []),
+    [uid, memberships],
+  );
+  const hidden = pendingHidden ?? savedHidden;
+
+  // The choice lives on the person's account (`setHiddenClubs`), so it is the
+  // same on every device. It is applied here at once and confirmed by the
+  // `users/{uid}` snapshot; if saving fails it falls back to what is saved.
+  const savesInFlight = useRef(0);
   const setClubShown = useCallback(
     (clubId: ClubId, shown: boolean) => {
-      setHidden((prev) => {
-        const next = withClubShown(clubIds, prev, clubId, shown);
-        if (uid) storeHiddenClubs(uid, next);
-        return next;
-      });
+      const next = withClubShown(clubIds, hidden, clubId, shown);
+      setPendingHidden(next);
+      savesInFlight.current += 1;
+      setHiddenClubs({ hiddenClubIds: next })
+        .then((res) => {
+          // Usually the snapshot has already said so; this covers the gap if it has not.
+          setMemberships((prev) => (prev ? { ...prev, hiddenClubIds: res.hiddenClubIds } : prev));
+        })
+        .catch((err: { code?: string }) => {
+          console.error('callable_failed', 'setHiddenClubs', err.code);
+        })
+        .finally(() => {
+          // Only the last of several quick changes hands back to the saved copy.
+          savesInFlight.current -= 1;
+          if (savesInFlight.current === 0) setPendingHidden(null);
+        });
     },
-    [uid, clubIds],
+    [clubIds, hidden],
   );
 
   const clubsState = useMemo<ClubsState>(

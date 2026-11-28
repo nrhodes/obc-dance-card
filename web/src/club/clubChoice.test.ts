@@ -2,11 +2,9 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULT_CLUB_ID } from '@obc/shared';
 import {
   chooseClub,
-  readHiddenClubs,
   readStoredClub,
   resolveShownClubs,
   storeClub,
-  storeHiddenClubs,
   withClubShown,
 } from './clubChoice';
 
@@ -69,16 +67,5 @@ describe('which clubs the merged views show', () => {
 
   it('drops a club the person has since left from what is stored', () => {
     expect(withClubShown(['a', 'b'], ['gone'], 'b', false)).toEqual(['b']);
-  });
-
-  it('is remembered per person, and survives unreadable storage', () => {
-    expect(readHiddenClubs('u1')).toEqual([]);
-    storeHiddenClubs('u1', ['b']);
-    expect(readHiddenClubs('u1')).toEqual(['b']);
-    expect(readHiddenClubs('u2')).toEqual([]);
-    window.localStorage.setItem('obc.hiddenClubs.u3', 'not json');
-    expect(readHiddenClubs('u3')).toEqual([]);
-    window.localStorage.setItem('obc.hiddenClubs.u4', '{"a":1}');
-    expect(readHiddenClubs('u4')).toEqual([]);
   });
 });

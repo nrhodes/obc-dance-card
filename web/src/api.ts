@@ -8,6 +8,7 @@ import type {
   CreateClubInput,
   CreateClubResult,
   ListClubsInput,
+  SetHiddenClubsInput,
   ListClubsResult,
   SetClubAdminInput,
   SetClubAdminResult,
@@ -143,6 +144,8 @@ export const markPasswordSet = callable<MarkPasswordSetInput, { ok: true }>('mar
 export const removePassword = callable<RemovePasswordInput, { ok: true }>('removePassword');
 export const updateMyContact = clubCallable<UpdateMyContactInput, { ok: true }>('updateMyContact');
 export const updateMyPrefs = callable<UpdateMyPrefsInput, { ok: true }>('updateMyPrefs');
+/** Person-level (no club): which of the caller's clubs the merged views leave out. */
+export const setHiddenClubs = callable<SetHiddenClubsInput, { ok: true; hiddenClubIds: string[] }>('setHiddenClubs');
 export const importMembers = clubCallable<ImportMembersInput, ImportMembersResult>('importMembers');
 export const importProgramme = clubCallable<ImportProgrammeInput, ImportProgrammeResult>('importProgramme');
 export const publishProgramme = clubCallable<PublishProgrammeInput, PublishProgrammeResult>('publishProgramme');

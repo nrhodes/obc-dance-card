@@ -44,6 +44,7 @@ export type {
   PublishProgrammeInput,
   ReactivateMemberInput,
   RegisterDeviceInput,
+  SetHiddenClubsInput,
   RemoveFromTeamInput,
   RemoveIcalFeedInput,
   RemovePasswordInput,

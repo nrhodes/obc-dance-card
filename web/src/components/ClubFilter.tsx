@@ -1,7 +1,8 @@
 /**
  * "Clubs shown": which of the person's clubs My card and Calendar merge
  * (plan §21 B14.6). Offered only to someone in more than one club. The
- * choice is remembered on this device and shared by both screens, so a club
+ * choice is saved on the person's account and shared by both screens and
+ * every device, so a club
  * someone belongs to but rarely plays at can be left out for good — it
  * stays reachable through the club switcher in the header.
  */
