@@ -63,6 +63,15 @@ export async function clubRecord(club: ClubPaths | ClubId): Promise<Club> {
   return { ...fresh, id: clubId };
 }
 
+/**
+ * Where a club's sessions are, for a calendar event: its name, followed by
+ * its address when it has given one.
+ */
+export async function clubLocation(club: ClubPaths | ClubId): Promise<string> {
+  const record = await clubRecord(club);
+  return record.address ? `${record.name}, ${record.address}` : record.name;
+}
+
 /** A club's name, as its members know it. */
 export async function clubName(club: ClubPaths | ClubId): Promise<string> {
   return (await clubRecord(club)).name;

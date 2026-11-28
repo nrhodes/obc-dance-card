@@ -7,7 +7,15 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { PRODUCT_NAME, clubPaths, paths, type Club, type Member, type UpdateClubInput } from '@obc/shared';
 import { db } from './admin.js';
 import { cp as orewa, fakeCallableRequest, makeMember, notificationsFor } from '../testing/fixtures.js';
-import { brandNameFor, brandNameForClubs, clubContactEmail, clubName, clubRecord, setUserClubActive } from './clubs.js';
+import {
+  brandNameFor,
+  brandNameForClubs,
+  clubContactEmail,
+  clubLocation,
+  clubName,
+  clubRecord,
+  setUserClubActive,
+} from './clubs.js';
 import { createClubHandler, updateClubHandler } from '../clubs/platform.js';
 import { setPasswordHandler } from '../auth/password.js';
 
@@ -87,5 +95,29 @@ describe('a club’s contact address', () => {
     const original = await clubRecord(orewa);
     expect(clubContactEmail({ ...original, contactEmail: undefined })).toMatch(/@/);
     expect(clubContactEmail({ ...original, id: CLUB_ID, contactEmail: undefined })).toBeUndefined();
+  });
+});
+
+describe('a club’s address', () => {
+  it('follows the name in a calendar location once set, and is cleared by null or a blank', async () => {
+    const name = await clubName(second);
+    expect(await clubLocation(second)).toBe(name);
+
+    await updateClubHandler(asPlatform<UpdateClubInput>({ clubId: CLUB_ID, patch: { address: '  12 Example Street, Ruawai  ' } }));
+    expect(await clubLocation(second)).toBe(`${name}, 12 Example Street, Ruawai`);
+
+    await updateClubHandler(asPlatform<UpdateClubInput>({ clubId: CLUB_ID, patch: { address: '' } }));
+    expect('address' in ((await db.doc(paths.club(CLUB_ID)).get()).data() as Club)).toBe(false);
+    expect(await clubLocation(second)).toBe(name);
+
+    await updateClubHandler(asPlatform<UpdateClubInput>({ clubId: CLUB_ID, patch: { address: '1 Hall Road' } }));
+    await updateClubHandler(asPlatform<UpdateClubInput>({ clubId: CLUB_ID, patch: { address: null } }));
+    expect(await clubLocation(second)).toBe(name);
+  });
+
+  it('must be a single line', async () => {
+    await expect(
+      updateClubHandler(asPlatform<UpdateClubInput>({ clubId: CLUB_ID, patch: { address: '1 Hall Road\nEND:VEVENT' } })),
+    ).rejects.toMatchObject({ code: 'invalid-argument' });
   });
 });

@@ -336,6 +336,11 @@ club with none gets wording that says to ask the member who signed them up. The
 original club falls back to the old `CLUB_CONTACT_EMAIL` setting until one is set
 on its record — set it, so the setting can be retired.
 
+**Address.** Each club can also have a one-line address (Platform → Rename). When
+set, the location of every session in members' calendar feeds is "club name,
+address", which lets calendar apps show a map and travel time. Feeds pick it up
+within about five minutes (the feed's cache time).
+
 ## Test club (plan §21 B14)
 
 A second club with fake data, for exercising the multi-club work before a real

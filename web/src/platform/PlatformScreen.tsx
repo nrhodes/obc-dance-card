@@ -104,6 +104,7 @@ export function PlatformScreen() {
               Id <code>{club.id}</code> · short name {club.shortName} · {activeMembers} active member
               {activeMembers === 1 ? '' : 's'}
               {club.contactEmail ? ` · contact ${club.contactEmail}` : ''}
+              {club.address ? ` · ${club.address}` : ''}
             </p>
 
             <h3>Admins</h3>
@@ -287,6 +288,7 @@ function RenameClubDialog({ summary, busy, error, onClose, onRun }: DialogProps 
   const [name, setName] = useState(club.name);
   const [shortName, setShortName] = useState(club.shortName);
   const [contactEmail, setContactEmail] = useState(club.contactEmail ?? '');
+  const [address, setAddress] = useState(club.address ?? '');
   const [localError, setLocalError] = useState<string | null>(null);
 
   function submit(e: FormEvent) {
@@ -294,6 +296,7 @@ function RenameClubDialog({ summary, busy, error, onClose, onRun }: DialogProps 
     const nextName = name.trim();
     const nextShort = shortName.trim();
     const nextContact = contactEmail.trim().toLowerCase();
+    const nextAddress = address.trim();
     if (!nextName || !nextShort) {
       setLocalError('Give the club a name and a short name.');
       return;
@@ -303,6 +306,7 @@ function RenameClubDialog({ summary, busy, error, onClose, onRun }: DialogProps 
       ...(nextName !== club.name ? { name: nextName } : {}),
       ...(nextShort !== club.shortName ? { shortName: nextShort } : {}),
       ...(nextContact !== (club.contactEmail ?? '') ? { contactEmail: nextContact || null } : {}),
+      ...(nextAddress !== (club.address ?? '') ? { address: nextAddress || null } : {}),
     };
     if (Object.keys(patch).length === 0) {
       onClose();
@@ -342,6 +346,21 @@ function RenameClubDialog({ summary, busy, error, onClose, onRun }: DialogProps 
           />
           <p className="muted" id="club-rename-contact-hint">
             Visitors are told to write here if they want their details removed.
+          </p>
+        </div>
+        <div className="field">
+          <label htmlFor="club-rename-address">Address (optional)</label>
+          <input
+            id="club-rename-address"
+            type="text"
+            maxLength={200}
+            autoComplete="off"
+            aria-describedby="club-rename-address-hint"
+            value={address}
+            onChange={(e) => setAddress(e.target.value)}
+          />
+          <p className="muted" id="club-rename-address-hint">
+            Where the club plays. Shown as the location of each session in members’ calendars.
           </p>
         </div>
         <p className="muted">

@@ -36,7 +36,7 @@ import {
   PRODUCT_NAME,
 } from '@obc/shared';
 import { db } from '../lib/admin.js';
-import { activeMembershipsOf, brandNameForClubs, clubName } from '../lib/clubs.js';
+import { activeMembershipsOf, brandNameForClubs, clubLocation } from '../lib/clubs.js';
 import { assertRateLimit } from '../lib/rateLimit.js';
 import { clientIpFromForwardedFor, forwardedForEntries, trustedHopsFromEnv } from '../lib/clientIp.js';
 import { logger } from '../lib/logger.js';
@@ -237,7 +237,7 @@ async function loadFeedEvents(cp: ClubPaths, memberId: string): Promise<IcsEvent
 
   // Each event says which club it is at — the only thing that tells a
   // two-club person's sessions apart in a merged feed.
-  const location = await clubName(cp);
+  const location = await clubLocation(cp);
 
   const events: IcsEvent[] = [];
   for (const entry of entries) {

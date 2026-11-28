@@ -2006,7 +2006,8 @@ see, under their own club's name. Needs:
   the club once signed in. Each calendar event's location is its club's name.
   `Club.contactEmail` (optional, set from the Platform area) replaces the single
   `CLUB_CONTACT_EMAIL` setting for visitor removal requests; the original club
-  falls back to the old setting until its record carries one. Left alone on
+  falls back to the old setting until its record carries one. `Club.address`
+  (optional, one line, same place) follows the name in each event's location. Left alone on
   purpose: the feature name "dance card"; the iOS app's display
   name, bundle and the Firebase project id (B14.10 "Branding"); the email
   From name, which is part of B14.7. Calendar event ids changed from
