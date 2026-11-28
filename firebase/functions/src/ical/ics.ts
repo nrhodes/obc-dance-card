@@ -82,7 +82,7 @@ export function localDateTime(date: string, time: string, addMinutes = 0): strin
 }
 
 export interface IcsEvent {
-  /** Already the full `{entryId}@obc-dance-card` form. */
+  /** Already the full `{entryId}.{clubId}@bridge-programme` form (`eventUid`). */
   uid: string;
   summary: string;
   location?: string;

@@ -45,6 +45,15 @@ import { buildCalendar, type IcsEvent } from './ics.js';
 /** 32 CSPRNG bytes, base64url — exactly 43 characters (plan §21 B1 token model). */
 const TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
 const PROD_ID = `-//${PRODUCT_NAME}//EN`;
+/**
+ * An event's `UID`: stable for the life of the entry, and unique across
+ * clubs — entry ids are only unique within one club, and the feed merges
+ * every club a person is in. The domain part names the product, not a club.
+ */
+export function eventUid(clubId: string, entryId: string): string {
+  return `${entryId}.${clubId}@bridge-programme`;
+}
+
 /** Include recently-past sessions too, not just future ones (plan §21 B1 step 4). */
 const LOOKBACK_DAYS = 30;
 const SESSION_DURATION_MINUTES = 180;
@@ -256,7 +265,7 @@ async function loadFeedEvents(cp: ClubPaths, memberId: string): Promise<IcsEvent
     }
 
     events.push({
-      uid: `${entry.id}@obc-dance-card`,
+      uid: eventUid(cp.clubId, entry.id),
       summary,
       location,
       status,

@@ -2007,10 +2007,14 @@ see, under their own club's name. Needs:
   `Club.contactEmail` (optional, set from the Platform area) replaces the single
   `CLUB_CONTACT_EMAIL` setting for visitor removal requests; the original club
   falls back to the old setting until its record carries one. Left alone on
-  purpose: the feature name "dance card"; the iCal UID suffix `@obc-dance-card`
-  (changing it would duplicate every subscribed event); the iOS app's display
+  purpose: the feature name "dance card"; the iOS app's display
   name, bundle and the Firebase project id (B14.10 "Branding"); the email
-  From name, which is part of B14.7.)*
+  From name, which is part of B14.7. Calendar event ids changed from
+  `{entryId}@obc-dance-card` to `{entryId}.{clubId}@bridge-programme` (Neil,
+  2026-11-29): the club id is included because entry ids are unique only within
+  a club and the feed merges clubs. A subscribed calendar replaces its events on
+  the next refresh; only a one-off imported copy of the old file would be left
+  behind as duplicates.)*
 - the transactional email provider and per-club sender identity (B14.7);
 - a decision on what a person who is in both clubs sees before stage 4. Provisioning
   must not silently create that state: either `addMember`/`importMembers` refuse (or
