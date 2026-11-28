@@ -11,7 +11,7 @@
  */
 import { useEffect, useState } from 'react';
 import { collection, onSnapshot, orderBy, query, where } from 'firebase/firestore';
-import { type Entry } from '@obc/shared';
+import { type ClubPaths, type Entry } from '@obc/shared';
 import { db } from '../firebase';
 import { useEffectiveMember } from '../admin/useEffectiveMember';
 import { useClub } from '../club/useClub';
@@ -27,18 +27,27 @@ export interface MyEntriesResult {
 export function useMyEntries(): MyEntriesResult {
   const cp = useClub();
   const { effectiveMemberId } = useEffectiveMember();
+  return useEntriesOf(cp, effectiveMemberId);
+}
+
+/**
+ * One person's entries in one named club. `useMyEntries` is this for the
+ * current club and the effective member; the merged views (plan §21 B14.6)
+ * also call it once per other club the person has chosen to show.
+ */
+export function useEntriesOf(cp: ClubPaths, memberId: string | null): MyEntriesResult {
   const [entries, setEntries] = useState<Entry[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<{ code: string } | null>(null);
 
   useEffect(() => {
-    if (!effectiveMemberId) {
+    if (!memberId) {
       setEntries([]);
       setLoaded(true);
       return;
     }
     setLoaded(false);
-    const q = query(collection(db, cp.entries()), where('memberId', '==', effectiveMemberId), orderBy('date', 'asc'));
+    const q = query(collection(db, cp.entries()), where('memberId', '==', memberId), orderBy('date', 'asc'));
     return onSnapshot(
       q,
       (snap) => {
@@ -53,7 +62,7 @@ export function useMyEntries(): MyEntriesResult {
         setLoaded(true);
       },
     );
-  }, [effectiveMemberId, cp]);
+  }, [memberId, cp]);
 
   return { entries, loading: !loaded, error };
 }

@@ -199,11 +199,13 @@ describe('AppShell', () => {
     const selectClub = vi.fn();
     const clubs: ClubsState = {
       clubs: [
-        { id: 'orewa', name: 'Orewa Bridge Club' },
-        { id: 'testclub', name: 'TestClub' },
+        { id: 'orewa', name: 'Orewa Bridge Club', shortName: 'Orewa' },
+        { id: 'testclub', name: 'TestClub', shortName: 'Test' },
       ],
       currentClubId: 'testclub',
       selectClub,
+      shownClubIds: ['orewa', 'testclub'],
+      setClubShown: vi.fn(),
     };
     const user = userEvent.setup();
     render(

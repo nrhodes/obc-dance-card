@@ -1116,3 +1116,65 @@ td {
   border-radius: 6px;
   font-weight: 700;
 }
+
+/* Merged multi-club views (plan §21 B14.6) */
+
+/* "Clubs shown" — only ever rendered for a person in more than one club. */
+.club-filter {
+  border: none;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+.club-filter legend {
+  font-weight: 600;
+  padding: 0;
+  margin-bottom: var(--space-1);
+}
+
+.club-filter-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-3);
+}
+
+.club-filter-option {
+  /* A long club name wraps inside its option rather than widening the page
+     (WCAG 1.4.10 reflow at 320px / 200% text). */
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Which club an item is at. Text carries the meaning; the border colour is
+   the club's own accent when it has one. */
+.club-badge {
+  display: inline-block;
+  margin-left: var(--space-1);
+  padding: 0 6px;
+  border: 2px solid var(--color-border);
+  border-radius: 4px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--color-text);
+  background: var(--color-bg);
+  white-space: nowrap;
+}
+
+/* Booked at two clubs at once. Words, not colour alone. */
+.clash-pill {
+  display: inline-block;
+  margin-left: var(--space-1);
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  background: var(--color-error-bg);
+  color: var(--color-error-text);
+  white-space: nowrap;
+}
+
+.month-cell-clash {
+  outline: 3px dashed var(--color-error-text);
+  outline-offset: -3px;
+}

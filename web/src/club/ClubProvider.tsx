@@ -7,8 +7,9 @@
  * extra on screen. With several, the header offers a switcher (`AppShell`);
  * the choice is remembered per person on this device.
  *
- * This is the stage-4 stopgap, not the merged multi-club UI: every screen
- * shows one club at a time.
+ * The person-centred screens (My card, Calendar) merge the clubs the person
+ * has chosen to show (`shownClubIds`, remembered per person on this device);
+ * every other screen shows the current club only.
  *
  * Sits above `AuthProvider`, because that provider reads the person's
  * membership of the *current* club — so the club has to be known first.
@@ -23,7 +24,22 @@ import { clubPaths, paths, type Club, type ClubId, type UserDoc } from '@obc/sha
 import { setCurrentClubId } from '../api';
 import { auth, db } from '../firebase';
 import { ClubContext, ClubsContext, type ClubsState } from './ClubContext';
-import { chooseClub, readStoredClub, storeClub } from './clubChoice';
+import {
+  chooseClub,
+  readHiddenClubs,
+  readStoredClub,
+  resolveShownClubs,
+  storeClub,
+  storeHiddenClubs,
+  withClubShown,
+} from './clubChoice';
+
+/** What the header and the club badges need from a club's record. */
+interface ClubLabel {
+  name: string;
+  shortName: string;
+  colour?: string;
+}
 
 interface Memberships {
   /** The uid these belong to — stale results for a previous user are ignored. */
@@ -36,13 +52,15 @@ export function ClubProvider({ children }: { children: ReactNode }) {
   const [uid, setUid] = useState<string | null | undefined>(undefined);
   const [memberships, setMemberships] = useState<Memberships | null>(null);
   const [selected, setSelected] = useState<ClubId | null>(null);
-  const [names, setNames] = useState<Record<ClubId, string>>({});
+  const [labels, setLabels] = useState<Record<ClubId, ClubLabel>>({});
+  const [hidden, setHidden] = useState<ClubId[]>([]);
 
   useEffect(() => onAuthStateChanged(auth, (u) => setUid(u?.uid ?? null)), []);
 
   useEffect(() => {
     if (!uid) return;
     setSelected(readStoredClub(uid));
+    setHidden(readHiddenClubs(uid));
     return onSnapshot(
       doc(db, paths.user(uid)),
       (snap) => {
@@ -72,8 +90,14 @@ export function ClubProvider({ children }: { children: ReactNode }) {
     for (const clubId of clubIdsKey ? clubIdsKey.split(',') : []) {
       getDoc(doc(db, paths.club(clubId)))
         .then((snap) => {
-          const name = (snap.data() as Club | undefined)?.name;
-          if (!cancelled && name) setNames((prev) => (prev[clubId] === name ? prev : { ...prev, [clubId]: name }));
+          const club = snap.data() as Club | undefined;
+          if (cancelled || !club?.name) return;
+          const label: ClubLabel = {
+            name: club.name,
+            shortName: club.shortName || club.name,
+            ...(club.colour ? { colour: club.colour } : {}),
+          };
+          setLabels((prev) => ({ ...prev, [clubId]: label }));
         })
         .catch(() => {
           // The id is shown instead; not worth an error state.
@@ -99,13 +123,31 @@ export function ClubProvider({ children }: { children: ReactNode }) {
     [uid],
   );
 
+  const setClubShown = useCallback(
+    (clubId: ClubId, shown: boolean) => {
+      setHidden((prev) => {
+        const next = withClubShown(clubIds, prev, clubId, shown);
+        if (uid) storeHiddenClubs(uid, next);
+        return next;
+      });
+    },
+    [uid, clubIds],
+  );
+
   const clubsState = useMemo<ClubsState>(
     () => ({
-      clubs: clubIds.map((id) => ({ id, name: names[id] ?? id })),
+      clubs: clubIds.map((id) => ({
+        id,
+        name: labels[id]?.name ?? id,
+        shortName: labels[id]?.shortName ?? labels[id]?.name ?? id,
+        ...(labels[id]?.colour ? { colour: labels[id]!.colour } : {}),
+      })),
       currentClubId,
       selectClub,
+      shownClubIds: resolveShownClubs(clubIds, hidden),
+      setClubShown,
     }),
-    [clubIds, names, currentClubId, selectClub],
+    [clubIds, labels, currentClubId, selectClub, hidden, setClubShown],
   );
 
   if (!loaded) return <p>Loading…</p>;
