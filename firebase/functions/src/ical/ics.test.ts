@@ -76,11 +76,11 @@ describe('localDateTime', () => {
   });
 });
 
-const PROD_ID = '-//Orewa Bridge Club//OBC Dance Card//EN';
+const PROD_ID = '-//Bridge Programme//EN';
 
 describe('buildCalendar', () => {
   it('renders the exact static VTIMEZONE block and VCALENDAR wrapper', () => {
-    const ics = buildCalendar([], { prodId: PROD_ID });
+    const ics = buildCalendar([], { prodId: PROD_ID, calendarName: 'Orewa Bridge Club' });
     expect(ics).toBe(
       [
         'BEGIN:VCALENDAR',
@@ -114,7 +114,7 @@ describe('buildCalendar', () => {
   it('renders a small fixture (one confirmed, one looking-for-partner) exactly', () => {
     const events: IcsEvent[] = [
       {
-        uid: 'sess1_mem1@obc-dance-card',
+        uid: 'sess1_mem1.orewa@bridge-programme',
         summary: 'Marion Taylor Pairs with Jane Smith',
         location: 'Orewa Bridge Club',
         status: 'CONFIRMED',
@@ -125,7 +125,7 @@ describe('buildCalendar', () => {
         lastModified: '2027-01-01T00:00:00.000Z',
       },
       {
-        uid: 'sess2_mem1@obc-dance-card',
+        uid: 'sess2_mem1.orewa@bridge-programme',
         summary: 'Tuesday Juniors (looking for a partner)',
         location: 'Orewa Bridge Club',
         status: 'TENTATIVE',
@@ -137,11 +137,11 @@ describe('buildCalendar', () => {
       },
     ];
 
-    const ics = buildCalendar(events, { prodId: PROD_ID });
+    const ics = buildCalendar(events, { prodId: PROD_ID, calendarName: 'Orewa Bridge Club' });
     const eventBlocks = ics.split('BEGIN:VEVENT').slice(1);
     expect(eventBlocks).toHaveLength(2);
 
-    expect(ics).toContain('BEGIN:VEVENT\r\nUID:sess1_mem1@obc-dance-card');
+    expect(ics).toContain('BEGIN:VEVENT\r\nUID:sess1_mem1.orewa@bridge-programme');
     expect(ics).toContain('DTSTART;TZID=Pacific/Auckland:20270112T130000');
     expect(ics).toContain('DTEND;TZID=Pacific/Auckland:20270112T160000');
     expect(ics).toContain('SUMMARY:Marion Taylor Pairs with Jane Smith');
@@ -155,7 +155,7 @@ describe('buildCalendar', () => {
 
   it('maps a looking_for_partner/available-style event to STATUS:TENTATIVE', () => {
     const event: IcsEvent = {
-      uid: 'sess3_mem1@obc-dance-card',
+      uid: 'sess3_mem1.orewa@bridge-programme',
       summary: 'Thursday Bridge (available)',
       status: 'TENTATIVE',
       date: '2027-02-04',
@@ -164,7 +164,7 @@ describe('buildCalendar', () => {
       dtstamp: '2027-02-01T00:00:00.000Z',
       lastModified: '2027-02-01T00:00:00.000Z',
     };
-    const ics = buildCalendar([event], { prodId: PROD_ID });
+    const ics = buildCalendar([event], { prodId: PROD_ID, calendarName: 'Orewa Bridge Club' });
     expect(ics).toContain('STATUS:TENTATIVE');
     expect(ics).not.toContain('STATUS:CONFIRMED');
   });
@@ -172,7 +172,7 @@ describe('buildCalendar', () => {
   it('escapes and folds SUMMARY text that needs both', () => {
     const longName = `Marion Taylor Pairs with ${'A'.repeat(80)}; special, guest`;
     const event: IcsEvent = {
-      uid: 'sess4_mem1@obc-dance-card',
+      uid: 'sess4_mem1.orewa@bridge-programme',
       summary: longName,
       status: 'CONFIRMED',
       date: '2027-01-12',
@@ -181,7 +181,7 @@ describe('buildCalendar', () => {
       dtstamp: '2027-01-01T00:00:00.000Z',
       lastModified: '2027-01-01T00:00:00.000Z',
     };
-    const ics = buildCalendar([event], { prodId: PROD_ID });
+    const ics = buildCalendar([event], { prodId: PROD_ID, calendarName: 'Orewa Bridge Club' });
     expect(ics).toContain('\\;');
     expect(ics).toContain('\\,');
     // The folded SUMMARY spans more than one physical line.

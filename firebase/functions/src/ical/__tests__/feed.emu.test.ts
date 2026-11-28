@@ -3,6 +3,7 @@ import type { Request } from 'firebase-functions/v2/https';
 import type { Response } from 'express';
 import type { CreateIcalFeedInput, Entry, RotateIcalFeedInput } from '@obc/shared';
 import { db } from '../../lib/admin.js';
+import { clubName } from '../../lib/clubs.js';
 import { entryId } from '../../entries/lib.js';
 import {
   fakeCallableRequest,
@@ -153,7 +154,7 @@ describe('icalFeed HTTP endpoint (plan §21 B1)', () => {
     await icalFeedHandler(fakeRequest({ path: `/ical/${token1}.ics` }), res1 as unknown as Response);
     expect(res1.statusCode).toBe(200);
     expect(res1.headers['Content-Type']).toBe('text/calendar; charset=utf-8');
-    expect(res1.headers['Content-Disposition']).toContain('obc-bridge.ics');
+    expect(res1.headers['Content-Disposition']).toContain('bridge.ics');
     const body1 = res1.body!;
     expect(body1).toContain('BEGIN:VCALENDAR');
     expect(body1).toContain('END:VCALENDAR');
@@ -161,6 +162,20 @@ describe('icalFeed HTTP endpoint (plan §21 B1)', () => {
     expect(eventCount).toBe(2); // only the confirmed + lfp entries, never unavailable/cancelled
     expect(body1).toContain('STATUS:CONFIRMED');
     expect(body1).toContain('STATUS:TENTATIVE');
+    // Nothing in the feed names a club in code: the calendar and each event's
+    // location carry the club's own name, and event ids carry the club's id
+    // and the product's name (plan §21 B14.8 stage 3).
+    const orewaName = await clubName(cp);
+    expect(body1).toContain(`X-WR-CALNAME:${orewaName}`);
+    expect(body1).toContain(`LOCATION:${orewaName}`);
+    // Long lines are folded (RFC 5545 §3.1): unfold before reading a whole value.
+    const uids = body1
+      .replace(/\r\n /g, '')
+      .split('\r\n')
+      .filter((line) => line.startsWith('UID:'));
+    expect(uids).toHaveLength(2);
+    for (const uid of uids) expect(uid).toMatch(new RegExp(`\\.${cp.clubId}@bridge-programme$`));
+    expect(body1).not.toContain('obc-dance-card');
     expect(body1).toContain('with Pat Partner');
     expect(body1).toContain('(looking for a partner)');
 

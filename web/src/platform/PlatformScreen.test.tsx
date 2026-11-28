@@ -167,6 +167,19 @@ describe('PlatformScreen', () => {
     await user.type(within(dialog).getByLabelText('Name'), 'Practice Club');
     await user.click(within(dialog).getByRole('button', { name: 'Save changes' }));
     expect(updateClubMock).toHaveBeenLastCalledWith({ clubId: 'testclub', patch: { name: 'Practice Club' } });
+
+    // Contact email and address travel in the same patch, and only when changed.
+    await user.click(
+      within(await screen.findByRole('region', { name: 'TestClub' })).getByRole('button', { name: 'Rename' }),
+    );
+    dialog = screen.getByRole('dialog');
+    await user.type(within(dialog).getByLabelText('Contact email (optional)'), 'Office@Test.Example');
+    await user.type(within(dialog).getByLabelText('Address (optional)'), ' 1 Hall Road, Testville ');
+    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+    expect(updateClubMock).toHaveBeenLastCalledWith({
+      clubId: 'testclub',
+      patch: { contactEmail: 'office@test.example', address: '1 Hall Road, Testville' },
+    });
   });
 
   it('says so when the list cannot be loaded', async () => {

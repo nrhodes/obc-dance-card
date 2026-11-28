@@ -594,6 +594,16 @@ export const UpdateClubPatchSchema = z
       .regex(/^#[0-9a-fA-F]{6}$/, 'expected #rrggbb')
       .nullable()
       .optional(),
+    /** Where visitors write to have their details removed; `null` clears it. */
+    contactEmail: email.nullable().optional(),
+    /** Where the club plays, one line; `null` (or blank) clears it. */
+    address: z
+      .string()
+      .trim()
+      .max(200)
+      .regex(/^[^\r\n]*$/, 'one line only')
+      .nullable()
+      .optional(),
     status: z.enum(CLUB_STATUSES).optional(),
   })
   .strict();
