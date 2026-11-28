@@ -63,13 +63,13 @@ enum CardLogic {
             var text = "with \(partner.displayName)"
             if partner.kind == .visitor { text += " (visitor)" }
             if let sub = entry.partnerSubstitute {
-                text += " — sub: \(sub.displayName) for \(partner.displayName)"
+                text += "—sub: \(sub.displayName) for \(partner.displayName)"
             }
             return text
         }
         if entry.status == .substituted {
             if let partner = entry.partner, let sub = entry.substitute {
-                return "with \(partner.displayName) — you're covered by \(sub.displayName)"
+                return "with \(partner.displayName)—you're covered by \(sub.displayName)"
             }
             return "Substituted"
         }

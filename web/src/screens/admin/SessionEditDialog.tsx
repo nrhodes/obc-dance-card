@@ -94,7 +94,7 @@ export function SessionEditDialog({
   }
 
   return (
-    <Dialog title={`Edit session — ${session.date}`} onClose={onClose}>
+    <Dialog title={`Edit session—${session.date}`} onClose={onClose}>
       {error && (
         <div className="alert alert-error" role="alert">
           {error}
@@ -102,7 +102,7 @@ export function SessionEditDialog({
       )}
       <p className="muted">
         {activeEntryCount} non-cancelled sign-up{activeEntryCount === 1 ? '' : 's'}
-        {activeEntryCount > 0 && ' — a date move is refused until these are cancelled.'}
+        {activeEntryCount > 0 && '—a date move is refused until these are cancelled.'}
       </p>
       <div className="field">
         <label htmlFor="session-title">Title</label>

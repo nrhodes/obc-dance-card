@@ -46,14 +46,14 @@ describe('styles.css accessibility rules', () => {
     const tapTargetCandidates = values.filter((v) => !KNOWN_EXCEPTIONS.has(v));
     expect(
       tapTargetCandidates.length,
-      'no tap-target min-height rules found — did styles.css change shape?',
+      'no tap-target min-height rules found—did styles.css change shape?',
     ).toBeGreaterThan(5);
     for (const value of tapTargetCandidates) {
       if (value === 'var(--tap-target)') continue; // asserted >= 48px above
       const px = /^(\d+(?:\.\d+)?)px$/.exec(value);
       expect(
         px,
-        `unexpected min-height value "${value}" on a tap target — update this test if it's intentional`,
+        `unexpected min-height value "${value}" on a tap target—update this test if it's intentional`,
       ).not.toBeNull();
       expect(Number(px![1])).toBeGreaterThanOrEqual(48);
     }

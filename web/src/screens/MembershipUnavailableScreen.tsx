@@ -30,7 +30,7 @@ export function MembershipUnavailableScreen({
           <>
             <p>
               You are signed in, but something in this browser is blocking the club’s system. That is usually an ad or
-              privacy blocker, or a filter on a work network — this site reaches Google’s servers (googleapis.com) to
+              privacy blocker, or a filter on a work network—this site reaches Google’s servers (googleapis.com) to
               load your dance card.
             </p>
             <p>

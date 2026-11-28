@@ -124,7 +124,7 @@ export async function provisionTestClub(db: Firestore, auth: Auth, opts: TestClu
   if (!(await targetProgramme.get()).exists) {
     const sourceProgramme = await db.doc(source.programme(opts.year)).get();
     if (!sourceProgramme.exists) {
-      throw new Error(`${source.programme(opts.year)} does not exist — nothing to copy.`);
+      throw new Error(`${source.programme(opts.year)} does not exist—nothing to copy.`);
     }
     // A steward is a member of the SOURCE club; the id means nothing here.
     programmeDocsCopied += await copyCollection(db, source.weekdays(opts.year), cp.weekdays(opts.year), (d) => {

@@ -130,7 +130,7 @@ export async function addMemberHandler(req: CallableRequest<AddMemberInput>): Pr
     throw new HttpsError(
       'failed-precondition',
       existingMember && !existingMember.active
-        ? `${existingMember.firstName} ${existingMember.lastName} already has this email address but is inactive — reactivate them instead.`
+        ? `${existingMember.firstName} ${existingMember.lastName} already has this email address but is inactive—reactivate them instead.`
         : 'A member with this email address already exists.',
     );
   }
@@ -537,7 +537,7 @@ export async function reactivateMemberHandler(
     input.memberId,
     'security',
     'Your membership has been reactivated',
-    `Your ${await clubName(cp)} membership has been reactivated — welcome back.`,
+    `Your ${await clubName(cp)} membership has been reactivated—welcome back.`,
     {},
   );
 

@@ -90,7 +90,7 @@ describe('describeCardStatus', () => {
       partner: { kind: 'member', memberId: 'member-b', displayName: 'John Smith' },
       partnerSubstitute: { kind: 'member', memberId: 'member-c', displayName: 'Amy Lee' },
     });
-    expect(describeCardStatus(entry)).toBe('with John Smith — sub: Amy Lee for John Smith');
+    expect(describeCardStatus(entry)).toBe('with John Smith—sub: Amy Lee for John Smith');
   });
 
   it('shows "you\'re covered by X" when I am substituted this week', () => {
@@ -99,7 +99,7 @@ describe('describeCardStatus', () => {
       partner: { kind: 'member', memberId: 'member-b', displayName: 'John Smith' },
       substitute: { kind: 'member', memberId: 'member-c', displayName: 'Amy Lee' },
     });
-    expect(describeCardStatus(entry)).toBe("with John Smith — you're covered by Amy Lee");
+    expect(describeCardStatus(entry)).toBe("with John Smith—you're covered by Amy Lee");
   });
 
   it('describes looking_for_partner and available', () => {

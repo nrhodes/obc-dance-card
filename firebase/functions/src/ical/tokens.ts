@@ -114,7 +114,7 @@ export async function createIcalFeedHandler(
       throw new HttpsError('not-found', 'Profile not found.');
     }
     if (data.icalToken) {
-      throw new HttpsError('failed-precondition', 'A calendar link already exists — reset it instead.');
+      throw new HttpsError('failed-precondition', 'A calendar link already exists—reset it instead.');
     }
     const tokenDoc: IcalToken = { id: hash, memberId: actor.memberId, createdAt: now };
     tx.set(db.doc(paths.icalToken(hash)), tokenDoc);
@@ -168,7 +168,7 @@ export async function rotateIcalFeedHandler(
     const snap = await tx.get(memberPrivateRef);
     const data = snap.data() as MemberPrivate | undefined;
     if (!data?.icalToken) {
-      throw new HttpsError('failed-precondition', 'No calendar link exists yet — create one first.');
+      throw new HttpsError('failed-precondition', 'No calendar link exists yet—create one first.');
     }
     const oldHash = sha256Hex(data.icalToken);
     tx.delete(db.doc(paths.icalToken(oldHash)));
@@ -196,7 +196,7 @@ export async function rotateIcalFeedHandler(
     actor.memberId,
     'security',
     'Calendar link reset',
-    'Your calendar link was reset — re-subscribe with the new link.',
+    'Your calendar link was reset—re-subscribe with the new link.',
     {},
   );
 

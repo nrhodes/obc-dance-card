@@ -85,7 +85,7 @@ const STATUS_META: Record<DayStatus, { label: string; glyph: string; className: 
   partly: { label: 'Partly booked', glyph: 'P', className: 'day-status-partly' },
   seeking: { label: 'Seeking a partner', glyph: 'S', className: 'day-status-seeking' },
   unavailable: { label: 'Unavailable', glyph: 'U', className: 'day-status-unavailable' },
-  open: { label: 'Open — you could book', glyph: 'O', className: 'day-status-open' },
+  open: { label: 'Open—you could book', glyph: 'O', className: 'day-status-open' },
 };
 
 const LEGEND_STATUSES: DayStatus[] = ['booked', 'partly', 'seeking', 'open', 'unavailable'];
@@ -327,7 +327,7 @@ export function CalendarScreen() {
                     <li key={`${clubId}/${session.id}`}>
                       <Link to={sessionPath(clubId, currentClubId, year, session.id)}>{session.title}</Link>
                       {multi && <ClubBadge club={labelOf(clubId)} />}
-                      {' — '}
+                      —
                       <span className={`status-pill ${meta.className}`}>
                         <span aria-hidden="true">{meta.glyph}</span> {meta.label}
                       </span>
@@ -430,6 +430,7 @@ export function CalendarScreen() {
           sessions={soleClub.sessions}
           entries={soleClub.entries}
           {...(availabilityClubs ? { clubOptions: availabilityClubs, defaultClubId: currentClubId } : {})}
+          {...(canFilter && !availabilityClubs ? { forClubName: labelOf(soleClub.clubId).shortName } : {})}
           defaultToDate={horizonEnd}
           busy={bulkBusy}
           error={bulkError}
@@ -461,18 +462,18 @@ function DayCell({
   const meta = STATUS_META[cell.status];
   const isToday = cell.date === today;
   const clickable = cell.sessions.length > 0;
-  const seriesSuffix = cell.seriesNames.length > 0 ? ` — ${cell.seriesNames.join(', ')}` : '';
+  const seriesSuffix = cell.seriesNames.length > 0 ? `—${cell.seriesNames.join(', ')}` : '';
   // Series names never substitute for the status colour/glyph (WCAG
   // 1.4.1) — they're appended to the same label the Legend already spells
   // out, both for the aria-label and (per plan §21) a `title` tooltip; the
   // Month key (below the grid) is the sighted-user decode ring in Month
   // view, but Year view has no key, so the label/tooltip carry it there.
-  const clashSuffix = cell.clash ? ' — booked at two clubs at once' : '';
+  const clashSuffix = cell.clash ? '—booked at two clubs at once' : '';
   // Who the member is playing with that day — and at which club, when more
   // than one is in view — so hovering a booked day answers "booked with whom?".
   const arrangements = describeDayArrangements(cell, clubShortName);
-  const arrangementSuffix = arrangements ? ` — ${arrangements}` : '';
-  const label = `${formatDateNZ(cell.date)}${isToday ? ' (today)' : ''} — ${meta.label}${clashSuffix}${seriesSuffix}${arrangementSuffix}`;
+  const arrangementSuffix = arrangements ? `—${arrangements}` : '';
+  const label = `${formatDateNZ(cell.date)}${isToday ? ' (today)' : ''}—${meta.label}${clashSuffix}${seriesSuffix}${arrangementSuffix}`;
   const fusionClasses = fusionClassName(cell.seriesRun);
   return (
     <button
@@ -531,7 +532,7 @@ function MonthSeriesKey({
             <li className="calendar-series-key-item" key={`${entry.clubId}/${entry.seriesId}`}>
               <span className="calendar-series-key-swatch" aria-hidden="true" />
               <span>
-                {entry.name} — {days} {month}
+                {entry.name}—{days} {month}
                 {clubOf && <ClubBadge club={clubOf(entry.clubId)} />}
               </span>
             </li>

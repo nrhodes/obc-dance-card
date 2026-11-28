@@ -95,8 +95,8 @@ export function CalendarFeedCard() {
     <div>
       <h2>Calendar feed</h2>
       <p className="muted">
-        Subscribe from Apple or Google Calendar. Anyone with this link can see your bridge schedule —
-        treat it like a password.
+        Subscribe from Apple or Google Calendar. Anyone with this link can see your bridge
+        schedule—treat it like a password.
       </p>
 
       {loading && <p className="muted">Loading…</p>}
@@ -158,7 +158,7 @@ export function CalendarFeedCard() {
       {confirming === 'reset' && (
         <ConfirmDialog
           title="Reset your calendar link?"
-          body="Your current subscription will stop working — you'll need to re-subscribe with the new link."
+          body="Your current subscription will stop working—you'll need to re-subscribe with the new link."
           confirmLabel="Reset link"
           busy={confirmBusy}
           error={confirmError}

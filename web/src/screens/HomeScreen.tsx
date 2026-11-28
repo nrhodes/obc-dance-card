@@ -78,7 +78,7 @@ export function HomeScreen() {
           </p>
         )}
         {!loading && !hasUpcoming && (
-          <p className="muted">Nothing on your card yet — open the Programme to sign up.</p>
+          <p className="muted">Nothing on your card yet—open the Programme to sign up.</p>
         )}
         {!loading &&
           groups.map((wd) => (
@@ -118,7 +118,7 @@ export function HomeScreen() {
                 {pastRows.map((row) => (
                   <li key={`${row.clubId}/${row.entry.id}`}>
                     <Link to={linkTo(row)}>
-                      {formatDateNZ(row.date)} &mdash; {row.title} &mdash; {row.statusText}
+                      {formatDateNZ(row.date)}&mdash;{row.title}&mdash;{row.statusText}
                     </Link>
                     {multi && <ClubBadge club={labelOf(row.clubId)} />}
                   </li>
@@ -142,7 +142,7 @@ function CardRowLink({ row, to }: { row: MergedCardRow; to: string }) {
   return (
     <li>
       <Link to={to}>
-        {formatDateNZ(row.date)} &mdash; {row.statusText}
+        {formatDateNZ(row.date)}&mdash;{row.statusText}
       </Link>
       {row.isTeam && <span className="badge">Team</span>}
       {row.clash && <span className="clash-pill">Clash</span>}

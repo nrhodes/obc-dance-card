@@ -576,7 +576,7 @@ struct SessionView: View {
     private func confirmUnavailable() {
         confirm = SessionConfirm(
             title: "Mark yourself unavailable?",
-            message: "Don't show me as free and don't let others invite me to this session — you can undo this any time.",
+            message: "Don't show me as free and don't let others invite me to this session—you can undo this any time.",
             confirmLabel: "I'm unavailable",
             destructive: false
         ) {

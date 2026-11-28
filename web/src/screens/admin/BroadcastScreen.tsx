@@ -146,7 +146,7 @@ export function BroadcastScreen() {
       {confirming && (
         <ConfirmDialog
           title="Send this broadcast?"
-          body={`This will notify ${previewCount} member${previewCount === 1 ? '' : 's'}. "${title}" — ${body}`}
+          body={`This will notify ${previewCount} member${previewCount === 1 ? '' : 's'}. "${title}"—${body}`}
           confirmLabel="Send"
           busy={busy}
           error={error}

@@ -166,5 +166,5 @@ test('Month view fuses a series run and shows the series key for a seeded series
 
   // The Month key lists the series, first-date order, with its January dates.
   await expect(page.getByRole('heading', { name: 'Series this month' })).toBeVisible();
-  await expect(page.getByText('Marion Taylor Pairs — 11, 18, 25 Jan')).toBeVisible();
+  await expect(page.getByText('Marion Taylor Pairs—11, 18, 25 Jan')).toBeVisible();
 });

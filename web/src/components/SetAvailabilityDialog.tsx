@@ -38,6 +38,12 @@ export interface SetAvailabilityDialogProps {
   clubOptions?: readonly AvailabilityClubOption[];
   /** Which of `clubOptions` starts selected; the first when absent or not among them. */
   defaultClubId?: ClubId;
+  /**
+   * Given when the person belongs to several clubs but only this one is in
+   * view: there is nothing to choose, so the title says which club it is
+   * ("Set availability for Orewa"). Absent for a one-club member.
+   */
+  forClubName?: string;
   /** Default `toDate` — the end of the newest loaded published year. */
   defaultToDate: IsoDate;
   busy: boolean;
@@ -68,6 +74,7 @@ export function SetAvailabilityDialog({
   entries: onlyEntries,
   clubOptions,
   defaultClubId,
+  forClubName,
   defaultToDate,
   busy,
   error,
@@ -97,7 +104,7 @@ export function SetAvailabilityDialog({
   const statusLabel = status === 'clear' ? 'cleared' : status;
 
   return (
-    <Dialog title="Set availability" onClose={onClose}>
+    <Dialog title={forClubName && !choosing ? `Set availability for ${forClubName}` : 'Set availability'} onClose={onClose}>
       {error && (
         <div className="alert alert-error" role="alert">
           {error}

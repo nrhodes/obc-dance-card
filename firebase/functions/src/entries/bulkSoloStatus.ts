@@ -87,7 +87,7 @@ export function expandBulkSoloStatusSessions(
   if (matched.length > MAX_BULK_SOLO_STATUS_SESSIONS) {
     throw new HttpsError(
       'failed-precondition',
-      `That matches more than ${MAX_BULK_SOLO_STATUS_SESSIONS} sessions — narrow the date range and try again.`,
+      `That matches more than ${MAX_BULK_SOLO_STATUS_SESSIONS} sessions—narrow the date range and try again.`,
     );
   }
 

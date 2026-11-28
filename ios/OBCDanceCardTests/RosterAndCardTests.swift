@@ -204,7 +204,7 @@ final class CardLogicTests: XCTestCase {
                 partner: .member(memberId: "member-b", displayName: "John Smith"),
                 partnerSubstitute: .member(memberId: "member-c", displayName: "Amy Lee")
             )),
-            "with John Smith — sub: Amy Lee for John Smith"
+            "with John Smith—sub: Amy Lee for John Smith"
         )
         XCTAssertEqual(
             CardLogic.describeStatus(Fx.entry(
@@ -212,7 +212,7 @@ final class CardLogicTests: XCTestCase {
                 partner: .member(memberId: "member-b", displayName: "John Smith"),
                 substitute: .member(memberId: "member-c", displayName: "Amy Lee")
             )),
-            "with John Smith — you're covered by Amy Lee"
+            "with John Smith—you're covered by Amy Lee"
         )
         XCTAssertEqual(CardLogic.describeStatus(Fx.entry(status: .lookingForPartner)), "Looking for a partner")
         XCTAssertEqual(CardLogic.describeStatus(Fx.entry(status: .available)), "Available")

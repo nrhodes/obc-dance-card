@@ -883,7 +883,7 @@ export function SessionScreen() {
       {unavailableConfirmOpen && (
         <ConfirmDialog
           title="Mark yourself unavailable?"
-          body="Don't show me as free and don't let others invite me to this session — you can undo this any time."
+          body="Don't show me as free and don't let others invite me to this session—you can undo this any time."
           confirmLabel="I'm unavailable"
           busy={unavailableBusy}
           error={unavailableError}
@@ -915,7 +915,7 @@ function NoticeboardList({
           return (
             <li key={row.memberId}>
               {row.name}
-              {row.note && ` — ${row.note}`}
+              {row.note && `—${row.note}`}
               {label && (
                 <>
                   {' '}

@@ -22,7 +22,7 @@ export function HelpScreen() {
         </p>
         <p>
           <strong>Android:</strong> open this site in Chrome. You should see a banner offering to
-          &quot;Install app&quot; or &quot;Add to Home screen&quot; — tap it. If you don&apos;t see
+          &quot;Install app&quot; or &quot;Add to Home screen&quot;—tap it. If you don&apos;t see
           the banner, open the browser menu (three dots) and choose &quot;Install app&quot;.
         </p>
       </div>
@@ -33,7 +33,7 @@ export function HelpScreen() {
           Go to <Link to="/profile">Profile</Link> and find &quot;Push notifications on this
           device&quot;. Tap &quot;Turn on notifications on this device&quot; and allow it when your
           browser asks. You&apos;ll then be told on this device when a partner responds, cancels, or
-          invites you — as well as by email.
+          invites you—as well as by email.
         </p>
       </div>
 
@@ -45,12 +45,12 @@ export function HelpScreen() {
         </p>
         <ul>
           <li>
-            <strong>Looking for a partner</strong> — the first person who claims your listing is
+            <strong>Looking for a partner</strong>—the first person who claims your listing is
             paired with you straight away. Use this when you definitely want to play and are happy
             with whoever claims first.
           </li>
           <li>
-            <strong>Available</strong> — a softer listing. Someone who wants to play with you sends
+            <strong>Available</strong>—a softer listing. Someone who wants to play with you sends
             you an invite, which you can accept or decline. Use this when you&apos;d like to choose.
           </li>
         </ul>
@@ -71,7 +71,7 @@ export function HelpScreen() {
         <p>
           Each weekday has a Partner Steward who can help you find a partner by phone. Open{' '}
           <Link to="/programme">Programme</Link>, choose the weekday, and their name is shown at the
-          top — look up their phone number in the members list or ask at the club.
+          top—look up their phone number in the members list or ask at the club.
         </p>
       </div>
 

@@ -64,7 +64,7 @@ function inviteHeadline(
       return `${nameOf(invite.fromMemberId)} wants you to be captain of ${team}`;
     }
     const sName = seriesName(invite.seriesId, inviteYear(invite, sessions));
-    return `Team invite from ${nameOf(invite.fromMemberId)} — ${team}${sName ? ` (${sName})` : ''}`;
+    return `Team invite from ${nameOf(invite.fromMemberId)}—${team}${sName ? ` (${sName})` : ''}`;
   }
   return `${nameOf(invite.fromMemberId)} invited you`;
 }
@@ -157,7 +157,7 @@ export function InvitesScreen() {
             <div key={invite.id} className="card">
               <p>
                 <strong>{inviteHeadline(invite, nameOf, teamName, seriesName, sessions)}</strong>
-                {invite.scope !== 'team' && <> &mdash; {scopeLabel(invite)}</>}
+                {invite.scope !== 'team' && <>&mdash;{scopeLabel(invite)}</>}
               </p>
               {invite.sessionIds.length > 0 && <p className="muted">{datesLabel(invite, sessions)}</p>}
               {invite.message && <p>&ldquo;{invite.message}&rdquo;</p>}
@@ -196,7 +196,7 @@ export function InvitesScreen() {
           outgoing.map((invite) => (
             <div key={invite.id} className="card">
               <p>
-                Invited <strong>{nameOf(invite.toMemberId)}</strong> &mdash; {scopeLabel(invite)}
+                Invited <strong>{nameOf(invite.toMemberId)}</strong>&mdash;{scopeLabel(invite)}
               </p>
               <p className="muted">{datesLabel(invite, sessions)}</p>
               {errorById[invite.id] && (
@@ -225,7 +225,7 @@ export function InvitesScreen() {
           <ul className="roster-list">
             {resolved.map((invite) => (
               <li key={invite.id}>
-                {nameOf(invite.fromMemberId)} &amp; {nameOf(invite.toMemberId)} &mdash; {scopeLabel(invite)} &mdash;{' '}
+                {nameOf(invite.fromMemberId)} &amp; {nameOf(invite.toMemberId)}&mdash;{scopeLabel(invite)}&mdash;{' '}
                 <strong>{invite.status}</strong>
               </li>
             ))}

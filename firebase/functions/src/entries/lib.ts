@@ -133,7 +133,7 @@ export function assertSessionOpen(
   }
   if (!session.partnerRequired && !opts.allowTeamsSession) {
     if (session.format === 'Teams') {
-      throw new HttpsError('failed-precondition', 'This is a teams event — join a team instead.');
+      throw new HttpsError('failed-precondition', 'This is a teams event—join a team instead.');
     }
     throw new HttpsError('failed-precondition', 'This session does not require a partner.');
   }

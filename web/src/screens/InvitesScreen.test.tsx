@@ -199,7 +199,7 @@ describe('InvitesScreen', () => {
       loading: false,
     };
     render(<InvitesScreen />);
-    expect(screen.getByText('Team invite from John Smith — Doe team (Campbell Cave Teams)')).toBeTruthy();
+    expect(screen.getByText('Team invite from John Smith—Doe team (Campbell Cave Teams)')).toBeTruthy();
   });
 
   it('labels a captaincy offer "<name> wants you to be captain of <team>"', () => {

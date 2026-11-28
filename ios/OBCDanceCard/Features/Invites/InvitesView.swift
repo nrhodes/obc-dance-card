@@ -54,8 +54,8 @@ struct InvitesView: View {
                     Text("Nothing yet.").foregroundStyle(.secondary)
                 }
                 ForEach(invites.resolved) { invite in
-                    Text("\(directory.nameOf(invite.fromMemberId)) & \(directory.nameOf(invite.toMemberId)) — "
-                         + "\(scopeLabel(invite)) — \(invite.status.rawValue)")
+                    Text("\(directory.nameOf(invite.fromMemberId)) & \(directory.nameOf(invite.toMemberId))—"
+                         + "\(scopeLabel(invite))—\(invite.status.rawValue)")
                         .font(.subheadline)
                 }
             } header: {
@@ -99,7 +99,7 @@ struct InvitesView: View {
     @ViewBuilder
     private func outgoingRow(_ invite: Invite) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Invited \(directory.nameOf(invite.toMemberId)) — \(scopeLabel(invite))")
+            Text("Invited \(directory.nameOf(invite.toMemberId))—\(scopeLabel(invite))")
             if !invite.sessionIds.isEmpty {
                 Text(datesLabel(invite)).font(.subheadline).foregroundStyle(.secondary)
             }
@@ -150,7 +150,7 @@ struct InvitesView: View {
         let seriesName = invite.seriesId.flatMap { id in
             programme.series.first { $0.id == id && (year == nil || $0.year == year) }?.name
         }
-        return "Team invite from \(from) — \(teamName)" + (seriesName.map { " (\($0))" } ?? "")
+        return "Team invite from \(from)—\(teamName)" + (seriesName.map { " (\($0))" } ?? "")
     }
 
     // MARK: - Actions

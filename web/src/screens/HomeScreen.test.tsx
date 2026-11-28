@@ -180,7 +180,7 @@ describe('HomeScreen (My Dance Card)', () => {
     entriesFixture = [];
     teamsFixture = [];
     renderScreen();
-    expect(screen.getByText('Nothing on your card yet — open the Programme to sign up.')).toBeTruthy();
+    expect(screen.getByText('Nothing on your card yet—open the Programme to sign up.')).toBeTruthy();
   });
 
   it('groups an upcoming entry by weekday and series, with a status line and a link', () => {

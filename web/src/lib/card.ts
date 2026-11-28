@@ -51,13 +51,13 @@ export function describeCardStatus(entry: Entry, teams: Team[] = []): string {
     let text = `with ${entry.partner.displayName}`;
     if (entry.partner.kind === 'visitor') text += ' (visitor)';
     if (entry.partnerSubstitute) {
-      text += ` — sub: ${entry.partnerSubstitute.displayName} for ${entry.partner.displayName}`;
+      text += `—sub: ${entry.partnerSubstitute.displayName} for ${entry.partner.displayName}`;
     }
     return text;
   }
   if (entry.status === 'substituted') {
     if (entry.partner && entry.substitute) {
-      return `with ${entry.partner.displayName} — you're covered by ${entry.substitute.displayName}`;
+      return `with ${entry.partner.displayName}—you're covered by ${entry.substitute.displayName}`;
     }
     return 'Substituted';
   }

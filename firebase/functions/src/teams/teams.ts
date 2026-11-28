@@ -497,7 +497,7 @@ export async function removeFromTeamHandler(req: CallableRequest<RemoveFromTeamI
     assertNotDisbanded(team);
 
     if (ref.kind === 'member' && ref.memberId === team.captainMemberId) {
-      throw new HttpsError('invalid-argument', 'The captain cannot be removed — transfer captaincy or disband instead.');
+      throw new HttpsError('invalid-argument', 'The captain cannot be removed—transfer captaincy or disband instead.');
     }
     const found = team.members.some((m) =>
       ref.kind === 'member' ? m.ref.kind === 'member' && m.ref.memberId === ref.memberId : m.ref.kind === 'visitor' && m.ref.visitorId === ref.visitorId,

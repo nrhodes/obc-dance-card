@@ -67,7 +67,7 @@ export async function runPublishProgramme(
           memberId,
           'broadcast',
           `The ${input.year} programme is out`,
-          `The ${input.year} ${publishedClubName} programme has been published — take a look and start signing up.`,
+          `The ${input.year} ${publishedClubName} programme has been published—take a look and start signing up.`,
           { year: String(input.year) },
         ),
       ),

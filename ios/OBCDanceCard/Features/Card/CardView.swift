@@ -99,7 +99,7 @@ struct CardView: View {
                 Section { ProgressView("Loading…") }
             } else if upcoming.allSatisfy({ $0.groups.isEmpty }) {
                 Section {
-                    Text("Nothing on your card yet — open the Programme to sign up.")
+                    Text("Nothing on your card yet—open the Programme to sign up.")
                         .foregroundStyle(.secondary)
                 }
             } else {

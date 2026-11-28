@@ -234,7 +234,7 @@ private struct AppLockSection: View {
         Section("App lock") {
             if appLock.isAvailableOnDevice {
                 Toggle("Require \(appLock.biometryLabel) to open", isOn: $appLock.isEnabled)
-                Text("You stay signed in — this just covers the app when you put it down.")
+                Text("You stay signed in—this just covers the app when you put it down.")
                     .font(.footnote).foregroundStyle(.secondary)
             } else {
                 Text("Set a device passcode to use an app lock.")

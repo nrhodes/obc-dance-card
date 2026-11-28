@@ -47,7 +47,7 @@ private func meta(for status: DayStatus) -> DayStatusMeta {
     case .partly:      return DayStatusMeta(label: "Partly booked", glyph: "P", background: Color(hex: 0xd8f3dc), foreground: Color(hex: 0x1b4332))
     case .seeking:     return DayStatusMeta(label: "Seeking a partner", glyph: "S", background: Color(hex: 0xb197fc), foreground: Color(hex: 0x2a1058))
     case .unavailable: return DayStatusMeta(label: "Unavailable", glyph: "U", background: Color(hex: 0x3f3f46), foreground: Color(hex: 0xf4f4f5))
-    case .open:        return DayStatusMeta(label: "Open — you could book", glyph: "O", background: Color(hex: 0xff9838), foreground: Color(hex: 0x4a2500))
+    case .open:        return DayStatusMeta(label: "Open—you could book", glyph: "O", background: Color(hex: 0xff9838), foreground: Color(hex: 0x4a2500))
     }
 }
 
@@ -234,7 +234,7 @@ struct CalendarView: View {
                 ForEach(grid.seriesKey) { entry in
                     HStack(alignment: .center, spacing: 10) {
                         SeriesKeySwatch()
-                        Text("\(entry.name) — \(Self.keyDates(entry.dates))")
+                        Text("\(entry.name)—\(Self.keyDates(entry.dates))")
                             .font(.subheadline)
                     }
                     .accessibilityElement(children: .combine)
@@ -390,7 +390,7 @@ private struct DayCell: View {
         if let cell {
             let m = meta(for: cell.status)
             let isToday = cell.date == today
-            let seriesSuffix = cell.seriesNames.isEmpty ? "" : " — \(cell.seriesNames.joined(separator: ", "))"
+            let seriesSuffix = cell.seriesNames.isEmpty ? "" : "—\(cell.seriesNames.joined(separator: ", "))"
             Button { onSelect(cell) } label: {
                 VStack(spacing: 0) {
                     Text(String(cell.dayOfMonth)).font(compact ? .caption2 : .body)
@@ -432,7 +432,7 @@ private struct DayCell: View {
             }
             .buttonStyle(.plain)
             .disabled(cell.sessions.isEmpty)
-            .accessibilityLabel("\(Fmt.date(cell.date))\(isToday ? ", today" : "") — \(m.label)\(seriesSuffix)")
+            .accessibilityLabel("\(Fmt.date(cell.date))\(isToday ? ", today" : "")—\(m.label)\(seriesSuffix)")
         } else {
             Color.clear.frame(maxWidth: .infinity, minHeight: compact ? 22 : 48)
                 .accessibilityHidden(true)
@@ -481,9 +481,9 @@ struct SetAvailabilitySheet: View {
     @State private var errorMessage: String?
 
     private static let options: [(BulkAvailabilityStatus, String, String)] = [
-        (.available, "Available", "Show me as free on the noticeboard — anyone can invite me."),
+        (.available, "Available", "Show me as free on the noticeboard—anyone can invite me."),
         (.unavailable, "Unavailable", "Don't show me as free and don't let others invite me."),
-        (.clear, "Clear", "Remove any noticeboard listing or unavailable marker — back to nothing set."),
+        (.clear, "Clear", "Remove any noticeboard listing or unavailable marker—back to nothing set."),
     ]
 
     private var fromIso: String { Self.iso(fromDate) }

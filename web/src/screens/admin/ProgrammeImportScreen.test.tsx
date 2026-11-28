@@ -146,8 +146,8 @@ describe('ProgrammeImportScreen error handling', () => {
     await fillAllFiles(user);
     await user.click(screen.getByRole('button', { name: 'Check files (dry run)' }));
 
-    const weekdaysHeading = await screen.findByText('Errors — weekdays.csv');
-    const seriesHeading = screen.getByText('Errors — series.csv');
+    const weekdaysHeading = await screen.findByText('Errors—weekdays.csv');
+    const seriesHeading = screen.getByText('Errors—series.csv');
     expect(weekdaysHeading.compareDocumentPosition(seriesHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByText('label is required')).toBeTruthy();
     expect(screen.getByText('bad scoring value')).toBeTruthy();

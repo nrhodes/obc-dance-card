@@ -55,7 +55,7 @@ describe('VisitorsScreen', () => {
   it('adds a visitor and shows the name-collision warning', async () => {
     createVisitorMock.mockResolvedValueOnce({
       visitor: visitor({ displayName: 'Jane Doe' }),
-      warnings: ['An active member is also named "Jane Doe" — double check you meant to add a visitor, not invite a member.'],
+      warnings: ['An active member is also named "Jane Doe"—double check you meant to add a visitor, not invite a member.'],
     });
     const user = userEvent.setup();
     render(<VisitorsScreen />);
@@ -103,14 +103,14 @@ describe('VisitorsScreen', () => {
     visitorsFixture = [visitor()];
     deleteVisitorMock.mockRejectedValueOnce({
       code: 'failed-precondition',
-      message: 'This visitor has upcoming, non-cancelled entries — cancel those first.',
+      message: 'This visitor has upcoming, non-cancelled entries—cancel those first.',
     });
     const user = userEvent.setup();
     render(<VisitorsScreen />);
     await user.click(screen.getByRole('button', { name: 'Delete' }));
     await user.click(screen.getByRole('dialog').querySelector('button.button-danger')!);
     expect((await screen.findByRole('alert')).textContent).toBe(
-      'This visitor has upcoming, non-cancelled entries — cancel those first.',
+      'This visitor has upcoming, non-cancelled entries—cancel those first.',
     );
   });
 });

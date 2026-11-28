@@ -2065,7 +2065,11 @@ header switcher alone, with every screen scoped to the chosen club.
 - **"Set availability…"** on the Calendar acts on one club at a time. With
   several clubs in view its dialog has a Club picker (Neil), starting on the
   current club, and previews against the chosen club's sessions; with one club
-  in view it acts on that club.
+  in view it acts on that club, and for a person who belongs to several the
+  dialog's title names it ("Set availability for Orewa").
+- **Em dashes** in everything a person reads (web, notifications, emails, the
+  calendar feed, iOS) are written without spaces around them (Neil, 2026-11-29):
+  "Booked—with Pat Partner", not "Booked — with Pat Partner".
 - **Not built yet:** merged Invites; the other `/c/{clubId}/…` routes; the same
   for iOS; Profile showing each membership.
 

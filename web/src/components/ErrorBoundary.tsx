@@ -36,7 +36,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
       return (
         <div className="card" role="alert">
           <h1>Something went wrong</h1>
-          <p>Sorry — this page hit a problem. Your dance card is safe; try reloading.</p>
+          <p>Sorry—this page hit a problem. Your dance card is safe; try reloading.</p>
           <button
             type="button"
             className="button button-primary"

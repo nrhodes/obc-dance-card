@@ -250,7 +250,7 @@ function SingleRow({ session }: { session: Tagged<Session> }) {
         to={`/session/${session.year}/${session.id}`}
         className={isPastNZ(session.date) || isNoBridge ? 'session-past' : undefined}
       >
-        {formatDateNZ(session.date)} &mdash; {isNoBridge ? 'No bridge' : session.title}
+        {formatDateNZ(session.date)}&mdash;{isNoBridge ? 'No bridge' : session.title}
       </Link>
     </div>
   );

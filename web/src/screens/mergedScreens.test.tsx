@@ -336,20 +336,32 @@ describe('“Set availability…” across clubs', () => {
     expect(await screen.findByText(/at TestClub as available/)).toBeTruthy();
   });
 
-  it('offers no choice with one club in view, and acts on that club even when it is not the current one', async () => {
+  it('with one of several clubs shown, names it in the title, offers no choice, and acts on it even when it is not the current club', async () => {
     renderAt('/calendar', { clubs: clubsState({ shownClubIds: ['testclub'] }) });
-    const { user, dialog } = await openDialog();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Set availability…' }));
+    const dialog = screen.getByRole('dialog', { name: 'Set availability for Test' });
     expect(within(dialog).queryByLabelText('Club')).toBeNull();
     await user.click(within(dialog).getByRole('checkbox', { name: 'Monday' }));
     await user.click(within(dialog).getByRole('button', { name: 'Confirm' }));
     expect(setBulkSoloStatusMock.mock.calls[0]![0]).toMatchObject({ clubId: 'testclub' });
   });
 
+  it('does not name a club for a one-club member', async () => {
+    renderAt('/calendar', {
+      clubs: clubsState({ clubs: [{ id: 'orewa', name: 'Orewa Bridge Club', shortName: 'Orewa' }], shownClubIds: ['orewa'] }),
+      other: null,
+    });
+    const { dialog } = await openDialog();
+    expect(within(dialog).queryByLabelText('Club')).toBeNull();
+    expect(dialog.textContent).not.toMatch(/for Orewa/);
+  });
+
   it('has no spaces around the em dash in the status options', async () => {
     renderAt('/calendar');
     const { dialog } = await openDialog();
     expect(dialog.textContent).toContain('Available—Show me as free on the noticeboard—anyone can invite me.');
-    expect(dialog.textContent).not.toMatch(/ — /);
+    expect(dialog.textContent).not.toMatch(/ —|— /);
   });
 });
 
@@ -361,7 +373,7 @@ describe('hovering a day in the Month view', () => {
     });
     await userEvent.setup().click(screen.getByRole('tab', { name: 'Month' }));
     const cell = screen.getByRole('button', { name: /12 Jan/ });
-    expect(cell.getAttribute('title')).toMatch(/Booked.*— Orewa: with Pat Partner; Test: Looking for a partner$/);
+    expect(cell.getAttribute('title')).toMatch(/Booked.*—Orewa: with Pat Partner; Test: Looking for a partner$/);
     expect(cell.getAttribute('aria-label')).toBe(cell.getAttribute('title'));
   });
 
@@ -373,7 +385,7 @@ describe('hovering a day in the Month view', () => {
     });
     await userEvent.setup().click(screen.getByRole('tab', { name: 'Month' }));
     const title = screen.getByRole('button', { name: /12 Jan/ }).getAttribute('title')!;
-    expect(title).toMatch(/Booked.*— with Pat Partner$/);
+    expect(title).toMatch(/Booked.*—with Pat Partner$/);
     expect(title).not.toMatch(/Orewa:/);
   });
 });

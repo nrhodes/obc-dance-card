@@ -261,7 +261,7 @@ async function loadFeedEvents(cp: ClubPaths, memberId: string): Promise<IcsEvent
     }
     if (entry.teamId) {
       const teamName = await loadTeamName(entry.teamId);
-      if (teamName) summary += ` — ${teamName}`;
+      if (teamName) summary += `—${teamName}`;
     }
 
     events.push({

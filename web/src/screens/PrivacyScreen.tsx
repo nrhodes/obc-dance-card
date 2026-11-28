@@ -24,12 +24,12 @@ export function PrivacyScreen() {
       <h2>What we store</h2>
       <ul>
         <li>
-          Your name, phone number, and playing grade — the same as the printed member booklet.
+          Your name, phone number, and playing grade—the same as the printed member booklet.
         </li>
         <li>Your email address, used only to sign you in and to send you notifications.</li>
         <li>Your dance card: who you&apos;re playing with, and any note you add to an invite.</li>
         <li>
-          Any visitor (a non-member partner) you add — their name, and their email or phone if you
+          Any visitor (a non-member partner) you add—their name, and their email or phone if you
           choose to give them.
         </li>
       </ul>
