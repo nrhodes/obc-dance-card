@@ -2021,6 +2021,10 @@ see, under their own club's name. Needs:
   must not silently create that state: either `addMember`/`importMembers` refuse (or
   warn on) an email that already has a membership elsewhere until stage 4 ships, or
   the stopgap below is built first.
+  *(Decided 2026-11-29, Neil: no guard. The stopgap exists — the header club
+  switcher, each screen showing one club at a time — so a person may be added to a
+  second club at any time, and `addMember`/`importMembers` attach the membership
+  to the existing person without warning.)*
 
 **Stage 4 — multi-club UI** (B14.6): header switcher, club badges, merged Home and
 Calendar, clash marker, merged iCal feed, routes under `/c/{clubId}`. Needed only
