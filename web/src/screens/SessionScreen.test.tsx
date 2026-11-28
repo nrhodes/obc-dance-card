@@ -603,7 +603,7 @@ describe('SessionScreen', () => {
       const user = userEvent.setup();
       renderAt('/session/2027/monday-marion-taylor-pairs-2027-01-11', <SessionScreen />);
       await user.click(screen.getByRole('button', { name: 'Arrange a substitute' }));
-      await user.click(screen.getByRole('button', { name: "I can't come — someone will play with John Smith instead" }));
+      await user.click(screen.getByRole('button', { name: "I can't come—someone will play with John Smith instead" }));
       // member-c (Amy Lee) is the only pickable member left (self and partner excluded).
       await user.click(screen.getByRole('button', { name: /Amy Lee/ }));
       expect(setSubstituteMock).toHaveBeenCalledWith({
@@ -637,7 +637,7 @@ describe('SessionScreen', () => {
       const user = userEvent.setup();
       renderAt('/session/2027/monday-marion-taylor-pairs-2027-01-11', <SessionScreen />);
       await user.click(screen.getByRole('button', { name: 'Arrange a substitute' }));
-      await user.click(screen.getByRole('button', { name: 'John Smith can\'t come — someone will play with me instead' }));
+      await user.click(screen.getByRole('button', { name: 'John Smith can\'t come—someone will play with me instead' }));
       await user.click(screen.getByRole('button', { name: /Amy Lee/ }));
       expect(setSubstituteMock).toHaveBeenCalledWith({
         entryId: 'e-a',

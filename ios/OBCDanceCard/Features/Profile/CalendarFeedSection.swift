@@ -31,7 +31,7 @@ struct CalendarFeedSection: View {
 
     var body: some View {
         Section {
-            Text("Subscribe from Apple or Google Calendar. Anyone with this link can see your bridge schedule — treat it like a password.")
+            Text("Subscribe from Apple or Google Calendar. Anyone with this link can see your bridge schedule—treat it like a password.")
                 .font(.footnote).foregroundStyle(.secondary)
 
             if loading {
@@ -85,7 +85,7 @@ struct CalendarFeedSection: View {
                     case .reset:
                         return Alert(
                             title: Text("Reset your calendar link?"),
-                            message: Text("Your current subscription will stop working — you'll need to re-subscribe with the new link."),
+                            message: Text("Your current subscription will stop working—you'll need to re-subscribe with the new link."),
                             primaryButton: .default(Text("Reset link")) { Task { await rotate() } },
                             secondaryButton: .cancel()
                         )

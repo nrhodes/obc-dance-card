@@ -2027,6 +2027,52 @@ Calendar, clash marker, merged iCal feed, routes under `/c/{clubId}`. Needed onl
 once the first person belongs to two clubs. Stopgap if one appears earlier: the
 header switcher alone, with every screen scoped to the chosen club.
 
+*(Web, built 2026-11-29 — merged My card and Calendar.)*
+
+- **One-club members see no change** (Neil): no filter, no badges, nothing extra
+  read. Their Home and Calendar tests were left untouched.
+- **"Clubs shown"** (Neil: "a way to see only one club, or better a subset — I may
+  be an associate member of a club yet rarely play there"). One line at the top
+  of My card and Calendar — "Clubs shown: All", or the shown clubs' short names —
+  opens a dialog of checkboxes with Save and Cancel (Neil: it is changed rarely,
+  so it should not take up the page). At least one club must stay ticked. One
+  choice serves both
+  screens and is saved on the person's account, so it is the same on every
+  device (Neil): `users/{uid}.hiddenClubIds`, written only by the person-level
+  callable `setHiddenClubs({ hiddenClubIds })`, which keeps only clubs the caller
+  belongs to and refuses to hide them all. The *hidden* set is stored, so a club
+  joined later shows by default. A hidden club stays reachable through the header
+  switcher. Hiding is display only: it changes no membership, notification or
+  calendar feed.
+- **How the merge works.** Each club's card and calendar are built by the
+  single-club functions from that club's data alone (ids collide across clubs,
+  so sessions are never pooled) and the results are laid side by side
+  (`web/src/lib/merged.ts`). The current club's data comes from the app-level
+  providers; each other shown club is read by `OtherClubsProvider`.
+- **A day's status across clubs:** booked anywhere means booked; otherwise the
+  most actionable status wins (seeking, then open, then unavailable).
+- **Clash:** booked at two different clubs on the same day with start times less
+  than a session (three hours) apart. Marked on both sessions, in a warning, and
+  on the month/year cell ("!", dashed outline, and in the cell's label).
+- **Badges:** the club's short name beside each series on My card, each session
+  in the Calendar list and each line of the month's series key; the club's colour
+  is only the badge's border.
+- **Routes:** only `/c/{clubId}/session/{year}/{id}` exists so far. It makes that
+  club current and then shows the ordinary session page; a session at the current
+  club keeps its plain address.
+- **Acting on behalf of a member** is about one member of one club: the merged
+  views then show the current club alone, with no filter.
+- **"Set availability…"** on the Calendar acts on one club at a time. With
+  several clubs in view its dialog has a Club picker (Neil), starting on the
+  current club, and previews against the chosen club's sessions; with one club
+  in view it acts on that club, and for a person who belongs to several the
+  dialog's title names it ("Set availability for Orewa").
+- **Em dashes** in everything a person reads (web, notifications, emails, the
+  calendar feed, iOS) are written without spaces around them (Neil, 2026-11-29):
+  "Booked—with Pat Partner", not "Booked — with Pat Partner".
+- **Not built yet:** merged Invites; the other `/c/{clubId}/…` routes; the same
+  for iOS; Profile showing each membership.
+
 **Stage 5 — tidy-up.** Convert the review cohort into a demo club and delete
 `cohort`, its rules disjuncts and its per-callable checks (B14.2).
 

@@ -64,7 +64,7 @@ beforeEach(async () => {
   }
 });
 
-describe.each(COLLECTIONS)('$name — server-only (plan §5.10 / §21 B1)', ({ path, doc: docData }) => {
+describe.each(COLLECTIONS)('$name—server-only (plan §5.10 / §21 B1)', ({ path, doc: docData }) => {
   it('unauthenticated: cannot read', async () => {
     await assertFails(getDoc(doc(clientAnon(env), path)));
   });

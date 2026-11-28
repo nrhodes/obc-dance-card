@@ -25,18 +25,18 @@ struct HelpView: View {
             }
 
             Section("Turning on notifications") {
-                Text("Go to Profile and find \"Notifications on this device\". Tap \"Turn on notifications\" and allow it when iOS asks. You'll then be told on this device when a partner responds, cancels, or invites you — as well as by email.")
+                Text("Go to Profile and find \"Notifications on this device\". Tap \"Turn on notifications\" and allow it when iOS asks. You'll then be told on this device when a partner responds, cancels, or invites you—as well as by email.")
             }
 
             Section("Locking the app") {
-                Text("Profile has an optional app lock. With it on, the app asks for Face ID, Touch ID or your passcode when you come back to it. You stay signed in either way — it just covers your card when you put your phone down.")
+                Text("Profile has an optional app lock. With it on, the app asks for Face ID, Touch ID or your passcode when you come back to it. You stay signed in either way—it just covers your card when you put your phone down.")
             }
 
             Section("\"Looking for a partner\" vs \"Available\"") {
                 Text("On a session's page you can list yourself one of two ways if you don't already have a partner:")
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("**Looking for a partner** — the first person who claims your listing is paired with you straight away. Use this when you definitely want to play and are happy with whoever claims first.")
-                    Text("**Available** — a softer listing. Someone who wants to play with you sends you an invite, which you can accept or decline. Use this when you'd like to choose.")
+                    Text("**Looking for a partner**—the first person who claims your listing is paired with you straight away. Use this when you definitely want to play and are happy with whoever claims first.")
+                    Text("**Available**—a softer listing. Someone who wants to play with you sends you an invite, which you can accept or decline. Use this when you'd like to choose.")
                 }
             }
 
@@ -45,7 +45,7 @@ struct HelpView: View {
             }
 
             Section("Who to phone") {
-                Text("Each weekday has a Partner Steward who can help you find a partner by phone. Open Programme, choose the weekday, and their name is shown at the top — look up their phone number in the members list or ask at the club.")
+                Text("Each weekday has a Partner Steward who can help you find a partner by phone. Open Programme, choose the weekday, and their name is shown at the top—look up their phone number in the members list or ask at the club.")
             }
         }
         .navigationTitle("Getting started")
@@ -62,10 +62,10 @@ struct PrivacyView: View {
             }
 
             Section("What we store") {
-                bullet("Your name, phone number, and playing grade — the same as the printed member booklet.")
+                bullet("Your name, phone number, and playing grade—the same as the printed member booklet.")
                 bullet("Your email address, used only to sign you in and to send you notifications.")
                 bullet("Your dance card: who you're playing with, and any note you add to an invite.")
-                bullet("Any visitor (a non-member partner) you add — their name, and their email or phone if you choose to give them.")
+                bullet("Any visitor (a non-member partner) you add—their name, and their email or phone if you choose to give them.")
             }
 
             Section("Who can see what") {

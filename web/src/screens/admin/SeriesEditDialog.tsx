@@ -101,7 +101,7 @@ export function SeriesEditDialog({
         </select>
       </div>
       <div className="field">
-        <label htmlFor="series-bestof-n">Best of (n from m sessions) — leave both blank for none</label>
+        <label htmlFor="series-bestof-n">Best of (n from m sessions)—leave both blank for none</label>
         <div className="actions-row">
           <input
             id="series-bestof-n"

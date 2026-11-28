@@ -59,7 +59,7 @@ export async function promoteVisitorsForNewMember(
       visitor.createdByMemberId,
       'visitor_promoted',
       `${visitor.displayName} is now a member`,
-      `${visitor.displayName} has joined ${joinedClubName} as a member — invite them so it appears on their card.`,
+      `${visitor.displayName} has joined ${joinedClubName} as a member—invite them so it appears on their card.`,
       { visitorId: visitor.id, memberId: newMemberId },
     );
 

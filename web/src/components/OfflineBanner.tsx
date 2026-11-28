@@ -14,7 +14,7 @@ export function OfflineBanner() {
 
   return (
     <div className="alert alert-error" role="status">
-      You&apos;re offline — the card may be out of date.
+      You&apos;re offline—the card may be out of date.
     </div>
   );
 }

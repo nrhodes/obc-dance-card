@@ -84,6 +84,13 @@ export const NotificationPrefsInputSchema = z.object({
 export const UpdateMyPrefsInputSchema = NotificationPrefsInputSchema;
 export type UpdateMyPrefsInput = z.infer<typeof UpdateMyPrefsInputSchema>;
 
+/**
+ * Person-level, so no `clubId`: which of the caller's clubs to leave out of
+ * the merged My card and Calendar (plan §21 B14.6). The whole set each time.
+ */
+export const SetHiddenClubsInputSchema = z.object({ hiddenClubIds: z.array(clubId).max(50) }).strict();
+export type SetHiddenClubsInput = z.infer<typeof SetHiddenClubsInputSchema>;
+
 export const RegisterDeviceInputSchema = z.object({
   token: z.string().trim().min(1).max(4096),
   platform: z.enum(['ios', 'web']),

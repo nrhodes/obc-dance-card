@@ -44,10 +44,10 @@ export function SubstituteDialog({
         )}
         <div className="stack">
           <button type="button" className="button button-secondary" onClick={() => setCoverFor('self')}>
-            I can&apos;t come — someone will play with {partnerName} instead
+            I can&apos;t come—someone will play with {partnerName} instead
           </button>
           <button type="button" className="button button-secondary" onClick={() => setCoverFor('partner')}>
-            {partnerName} can&apos;t come — someone will play with me instead
+            {partnerName} can&apos;t come—someone will play with me instead
           </button>
         </div>
         <div className="actions-row">

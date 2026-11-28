@@ -84,7 +84,7 @@ export function AppShell() {
 
   // The tab's title names the club being shown, then the product.
   useEffect(() => {
-    document.title = currentClubName ? `${currentClubName} — ${PRODUCT_NAME}` : PRODUCT_NAME;
+    document.title = currentClubName ? `${currentClubName}—${PRODUCT_NAME}` : PRODUCT_NAME;
     return () => {
       document.title = PRODUCT_NAME;
     };
@@ -185,7 +185,7 @@ export function AppShell() {
       {actingAs && (
         <div className="alert alert-error acting-as-banner" role="status">
           Acting on behalf of <strong>{actingAs.name}</strong>
-          {' — '}
+          —
           <button type="button" className="button button-link" onClick={stopActingAs}>
             Stop
           </button>

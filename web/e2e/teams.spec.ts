@@ -71,13 +71,13 @@ test('a captain starts a team, invites a member, and the member accepts', async 
 
     // Alex sees and accepts the team invite from their Invites inbox.
     await memberPage.getByLabel('Main').getByRole('link', { name: /Invites/ }).click();
-    await expect(memberPage.getByText('Team invite from Mary Brown — Brown team (Campbell Cave Teams)')).toBeVisible();
+    await expect(memberPage.getByText('Team invite from Mary Brown—Brown team (Campbell Cave Teams)')).toBeVisible();
     await memberPage.getByRole('button', { name: 'Accept' }).click();
     // Wait for the accept to land (the live inbox drops the card once the
     // invite is no longer pending) before navigating — navigating first would
     // cancel the in-flight callable.
     await expect(
-      memberPage.getByText('Team invite from Mary Brown — Brown team (Campbell Cave Teams)'),
+      memberPage.getByText('Team invite from Mary Brown—Brown team (Campbell Cave Teams)'),
     ).toBeHidden({ timeout: 15_000 });
 
     // Both now see the team with 2 members, status Forming (still below teamMin=4).

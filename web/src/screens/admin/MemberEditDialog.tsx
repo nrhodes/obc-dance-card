@@ -156,8 +156,8 @@ export function MemberEditDialog({
         </div>
         {member === null && (
           <p className="muted">
-            A CSV import still treats its file as the full membership list: anyone missing from it — including a
-            member added here — is deactivated by that import.
+            A CSV import still treats its file as the full membership list: anyone missing from it—including a
+            member added here—is deactivated by that import.
           </p>
         )}
         <div className="actions-row">

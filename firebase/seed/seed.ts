@@ -225,14 +225,14 @@ function singlesCsv(): string {
 /*                                                                            */
 /* The 2027 programme above is fixed/transcribed and always in the future    */
 /* relative to a real clock, which is exactly what most specs want (a stable */
-/* programme that never goes stale) — but it can never exercise "hide past   */
+/* programme that never goes stale)—but it can never exercise "hide past   */
 /* events by default", since every one of its sessions is always upcoming.   */
 /* This second programme is keyed to *today's* NZ year and includes two      */
 /* already-past sessions and two upcoming ones, so B3's past-hiding default  */
 /* and the two-year merge both have something real to show against.         */
 /* -------------------------------------------------------------------------- */
 
-/** True when `date` (`YYYY-MM-DD`) falls on a Monday (NZ) — `weekdayOfNZ` throws for Sat/Sun. */
+/** True when `date` (`YYYY-MM-DD`) falls on a Monday (NZ)—`weekdayOfNZ` throws for Sat/Sun. */
 function isMondayNZ(date: string): boolean {
   try {
     return weekdayOfNZ(date) === 'monday';
@@ -244,7 +244,7 @@ function isMondayNZ(date: string): boolean {
 /**
  * `count` Mondays starting from `addDaysNZ(from, direction)` and walking in
  * `direction` (+1 forward, -1 backward) one calendar day at a time. Nearest
- * first — e.g. `direction: -1` returns `[mostRecentMonday, theOneBeforeThat]`.
+ * first—e.g. `direction: -1` returns `[mostRecentMonday, theOneBeforeThat]`.
  */
 function walkMondays(from: string, direction: 1 | -1, count: number): string[] {
   const found: string[] = [];
@@ -261,7 +261,7 @@ function walkMondays(from: string, direction: 1 | -1, count: number): string[] {
  * Distinct from every 2027 Monday series name on purpose (plan §21 B3 seed
  * note): the natural way to exercise the seriesId collision the plan calls
  * out (`${weekday}-${slug(name)}` can collide across years) would be to
- * reuse a 2027 Monday series name here too — but `programme.spec.ts` and
+ * reuse a 2027 Monday series name here too—but `programme.spec.ts` and
  * `a11y.spec.ts` already assert on the *text* "Marion Taylor Pairs" being
  * visible/unique on the Monday tab, and reusing that name would make both
  * years' cards carry the same heading text, breaking those (Playwright
@@ -278,14 +278,14 @@ const SPRING_PAIRS_NAME = 'Spring Pairs';
  * more `Spring Pairs` sessions, even though the plan's B3 seed sketch reads
  * as "4 sessions, one series" (`seriesId`-shaped ids for all four). Reason:
  * per B3's own past-hiding rule, a series with *any* future session is
- * "partially past" and stays fully visible — every date shown, past ones
- * merely dimmed (`session-past`) — never hidden by the toggle. If all four
+ * "partially past" and stays fully visible—every date shown, past ones
+ * merely dimmed (`session-past`)—never hidden by the toggle. If all four
  * dates belonged to one series, there would be nothing on the Monday tab
  * that the "Show earlier sessions" toggle actually hides, and the e2e
  * coverage B3 asks for (a past session hidden by default, shown after the
  * toggle) would have nothing real to assert against. Splitting the two past
- * Mondays out as standalone sessions — which the fully-past-standalone rule
- * *does* hide by default — keeps the seed exercising the feature it exists
+ * Mondays out as standalone sessions—which the fully-past-standalone rule
+ * *does* hide by default—keeps the seed exercising the feature it exists
  * to demonstrate, while `Spring Pairs` (the two future Mondays) exercises
  * the two-year merge and cross-year navigation instead.
  */
@@ -313,7 +313,7 @@ function currentYearSeriesCsv(futureDates: string[]): string {
   return rows.map(csvRow).join('\n');
 }
 
-/** One standalone (non-series) single per past Monday date — see the note above `CASUAL_MONDAY_TITLE`. */
+/** One standalone (non-series) single per past Monday date—see the note above `CASUAL_MONDAY_TITLE`. */
 function currentYearSinglesCsv(pastDates: string[]): string {
   const rows = [
     ['date', 'weekday', 'kind', 'title', 'partnerRequired'],
@@ -325,7 +325,7 @@ function currentYearSinglesCsv(pastDates: string[]): string {
 async function main(): Promise<void> {
   const projectId = assertEmulatorSafe();
   // Set before any dynamic import below runs `initializeApp()` inside
-  // `functions/src/lib/admin.ts` — the Admin SDK's default app needs a
+  // `functions/src/lib/admin.ts`—the Admin SDK's default app needs a
   // project id from the environment when there's no service account.
   process.env.GCLOUD_PROJECT = projectId;
 
@@ -439,7 +439,7 @@ async function main(): Promise<void> {
   const currentYear = Number(todayNZ().slice(0, 4));
   if (currentYear === PROGRAMME_YEAR) {
     console.log(
-      `Current NZ year is ${currentYear}, same as the seeded ${PROGRAMME_YEAR} programme — skipping the second, current-dated programme.`,
+      `Current NZ year is ${currentYear}, same as the seeded ${PROGRAMME_YEAR} programme—skipping the second, current-dated programme.`,
     );
     return;
   }
@@ -454,7 +454,7 @@ async function main(): Promise<void> {
     .sort();
 
   if (pastMondays.length === 0 && futureMondays.length === 0) {
-    console.warn(`No Monday session dates for ${currentYear} landed inside the year (year-boundary edge) — skipping the second programme.`);
+    console.warn(`No Monday session dates for ${currentYear} landed inside the year (year-boundary edge)—skipping the second programme.`);
     return;
   }
 

@@ -222,7 +222,7 @@ export async function importMembersHandler(req: CallableRequest<ImportMembersInp
 
     if (member.role === 'admin') {
       warnings.push(
-        `Member ${uid} (${member.firstName} ${member.lastName}) is an admin absent from the import file — not deactivated. Deactivate manually via setMemberRole/deactivateMember if intended.`,
+        `Member ${uid} (${member.firstName} ${member.lastName}) is an admin absent from the import file—not deactivated. Deactivate manually via setMemberRole/deactivateMember if intended.`,
       );
       continue;
     }

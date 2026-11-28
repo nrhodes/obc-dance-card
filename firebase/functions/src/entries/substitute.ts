@@ -61,7 +61,7 @@ async function resolvePairForSubstitute(
   if (callerEntry.partner?.kind !== 'member') {
     throw new HttpsError(
       'failed-precondition',
-      'A visitor pairing cannot be substituted — cancel and sign up again instead (plan §12.8).',
+      'A visitor pairing cannot be substituted—cancel and sign up again instead (plan §12.8).',
     );
   }
   if (!callerEntry.pairingId) {
@@ -237,7 +237,7 @@ export async function clearSubstituteHandler(req: CallableRequest<ClearSubstitut
     if (entry.isSubstituteFor) {
       // The sub's own entry — plan §9.2: a sub who withdraws uses `cancelEntry`,
       // which already restores I2 (see its `isSubstituteFor` branch).
-      throw new HttpsError('permission-denied', 'The substitute cannot clear this — ask a partner, or cancel your own entry.');
+      throw new HttpsError('permission-denied', 'The substitute cannot clear this—ask a partner, or cancel your own entry.');
     }
     if (entry.partner?.kind !== 'member') {
       throw new HttpsError('failed-precondition', 'There is no substitute to clear here.');

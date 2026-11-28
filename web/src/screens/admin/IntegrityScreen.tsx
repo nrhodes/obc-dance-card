@@ -43,7 +43,7 @@ export function IntegrityScreen() {
       <div className="card">
         <h1>Integrity</h1>
         <p className="muted">
-          Checks every pairing and team roster with a future session against the invariants (plan §7) — the same check
+          Checks every pairing and team roster with a future session against the invariants (plan §7)—the same check
           that runs automatically every night.
         </p>
 

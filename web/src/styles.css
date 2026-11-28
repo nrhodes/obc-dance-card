@@ -1116,3 +1116,55 @@ td {
   border-radius: 6px;
   font-weight: 700;
 }
+
+/* Merged multi-club views (plan §21 B14.6) */
+
+/* "Clubs shown: …" — one line, only ever rendered for a person in more
+   than one club. The value is a link-style button that opens the dialog. */
+.club-filter {
+  margin: 0;
+  /* A long list of club names wraps rather than widening the page
+     (WCAG 1.4.10 reflow at 320px / 200% text). */
+  overflow-wrap: anywhere;
+}
+
+.club-filter-button {
+  min-height: var(--tap-target);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  white-space: normal;
+}
+
+/* Which club an item is at. Text carries the meaning; the border colour is
+   the club's own accent when it has one. */
+.club-badge {
+  display: inline-block;
+  margin-left: var(--space-1);
+  padding: 0 6px;
+  border: 2px solid var(--color-border);
+  border-radius: 4px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--color-text);
+  background: var(--color-bg);
+  white-space: nowrap;
+}
+
+/* Booked at two clubs at once. Words, not colour alone. */
+.clash-pill {
+  display: inline-block;
+  margin-left: var(--space-1);
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  background: var(--color-error-bg);
+  color: var(--color-error-text);
+  white-space: nowrap;
+}
+
+.month-cell-clash {
+  outline: 3px dashed var(--color-error-text);
+  outline-offset: -3px;
+}

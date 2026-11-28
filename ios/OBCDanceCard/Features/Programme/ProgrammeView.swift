@@ -173,7 +173,7 @@ struct ProgrammeView: View {
     @ViewBuilder
     private func singleRow(_ session: Session) -> some View {
         let isNoBridge = session.kind == .noBridge
-        sessionLink(session, label: "\(Fmt.date(session.date)) — \(isNoBridge ? "No bridge" : session.title)")
+        sessionLink(session, label: "\(Fmt.date(session.date))—\(isNoBridge ? "No bridge" : session.title)")
     }
 
     @ViewBuilder

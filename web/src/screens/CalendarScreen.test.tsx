@@ -196,8 +196,8 @@ describe('CalendarScreen', () => {
 
     // The Month key lists each series, first-date order, with its dates that month.
     expect(screen.getByRole('heading', { name: 'Series this month' })).toBeTruthy();
-    expect(screen.getByText('Monday Pairs — 11, 18 Jan')).toBeTruthy();
-    expect(screen.getByText('Campbell Cave Pairs — 25 Jan')).toBeTruthy();
+    expect(screen.getByText('Monday Pairs—11, 18 Jan')).toBeTruthy();
+    expect(screen.getByText('Campbell Cave Pairs—25 Jan')).toBeTruthy();
   });
 
   it('Month mode omits the series key when the month has no series sessions', async () => {

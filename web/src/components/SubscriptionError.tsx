@@ -22,7 +22,7 @@ export interface SubscriptionErrorProps {
 export function SubscriptionError({ resource }: SubscriptionErrorProps) {
   return (
     <div className="alert alert-error" role="alert">
-      Couldn&apos;t load {resource} &mdash; please refresh.
+      Couldn&apos;t load {resource}&mdash;please refresh.
     </div>
   );
 }

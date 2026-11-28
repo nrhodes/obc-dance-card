@@ -652,11 +652,11 @@ struct SubstituteCoverSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    Button("I can't come — someone will play with \(partnerName) instead") {
+                    Button("I can't come—someone will play with \(partnerName) instead") {
                         onChoose(.selfMember)
                     }
                     .buttonStyle(.plain)
-                    Button("\(partnerName) can't come — someone will play with me instead") {
+                    Button("\(partnerName) can't come—someone will play with me instead") {
                         onChoose(.partner)
                     }
                     .buttonStyle(.plain)

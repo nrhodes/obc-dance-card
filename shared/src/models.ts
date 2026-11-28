@@ -170,6 +170,14 @@ export interface PlatformAuditEntry {
 export interface UserDoc {
   id: Id;
   clubIds: Id[];
+  /**
+   * Clubs the person has chosen to leave out of the merged My card and
+   * Calendar (plan §21 B14.6) — a display preference, set only through
+   * `setHiddenClubs`, the same on every device. Absent means none. May name
+   * a club the person has since left; readers ignore those. The HIDDEN set
+   * is what is stored so that a club joined later shows by default.
+   */
+  hiddenClubIds?: Id[];
   updatedAt: IsoDateTime;
 }
 

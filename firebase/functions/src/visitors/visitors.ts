@@ -81,7 +81,7 @@ export async function createVisitorHandler(req: CallableRequest<CreateVisitorInp
   const warnings: string[] = [];
   if (await activeMemberNameCollision(cp, input.displayName)) {
     warnings.push(
-      `An active member is also named "${input.displayName}" — double check you meant to add a visitor, not invite a member.`,
+      `An active member is also named "${input.displayName}"—double check you meant to add a visitor, not invite a member.`,
     );
   }
 
@@ -238,7 +238,7 @@ export async function deleteVisitorHandler(req: CallableRequest<DeleteVisitorInp
   if (future.length > 0) {
     throw new HttpsError(
       'failed-precondition',
-      'This visitor has upcoming, non-cancelled entries — cancel those first.',
+      'This visitor has upcoming, non-cancelled entries—cancel those first.',
     );
   }
 

@@ -21,7 +21,7 @@ export const ping = onCall(callableOptions, (req) => {
 export { requestLoginCode, verifyLoginCode } from './auth/emailCode.js';
 export { beforeUserCreated, beforeSignIn } from './auth/blocking.js';
 export { setPassword, markPasswordSet, removePassword } from './auth/password.js';
-export { updateMyContact, updateMyPrefs, registerDevice, unregisterDevice } from './members/profile.js';
+export { updateMyContact, updateMyPrefs, setHiddenClubs, registerDevice, unregisterDevice } from './members/profile.js';
 export { importMembers } from './admin/importMembers.js';
 
 // Phase 2 — programme

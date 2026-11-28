@@ -12,26 +12,31 @@
  * alone, WCAG 1.4.1); the legend under the Month/Year grids spells out what
  * each glyph/colour means in words.
  */
-import { useEffect, useState, type KeyboardEvent } from 'react';
+import { useEffect, useMemo, useState, type KeyboardEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { addDaysNZ, todayNZ, type IsoDate, type Session, type Weekday } from '@obc/shared';
 import type { AppError } from '../firebase';
-import { useProgramme } from '../programme/useProgramme';
-import { useMyEntries } from '../entries/useMyEntries';
 import { useEffectiveMember } from '../admin/useEffectiveMember';
+import { useClubs } from '../club/useClub';
+import { useMergedClubs } from '../club/merged/useMergedClubs';
+import { sessionPath } from '../club/sessionPath';
+import type { ClubChoice } from '../club/ClubContext';
 import { setBulkSoloStatus } from '../api';
 import { mapActionError } from '../lib/actionErrors';
 import { formatDateNZ } from '../lib/format';
+import { type DayStatus, type SeriesRunPosition } from '../lib/overview';
 import {
-  buildAgenda,
-  buildMonthGrid,
-  buildYearOverview,
-  type DayStatus,
-  type MonthDayCell,
-  type MonthSeriesKeyEntry,
-  type SeriesRunPosition,
-} from '../lib/overview';
+  findClashes,
+  mergeAgenda,
+  mergeMonthGrid,
+  mergeYearOverview,
+  describeDayArrangements,
+  type MergedDayCell,
+  type MergedSeriesKeyEntry,
+} from '../lib/merged';
 import { SubscriptionError } from '../components/SubscriptionError';
+import { ClubBadge } from '../components/ClubBadge';
+import { ClubFilter } from '../components/ClubFilter';
 import { SetAvailabilityDialog, type BulkAvailabilityStatus } from '../components/SetAvailabilityDialog';
 
 const LIST_PAGE_DAYS = 14;
@@ -80,7 +85,7 @@ const STATUS_META: Record<DayStatus, { label: string; glyph: string; className: 
   partly: { label: 'Partly booked', glyph: 'P', className: 'day-status-partly' },
   seeking: { label: 'Seeking a partner', glyph: 'S', className: 'day-status-seeking' },
   unavailable: { label: 'Unavailable', glyph: 'U', className: 'day-status-unavailable' },
-  open: { label: 'Open — you could book', glyph: 'O', className: 'day-status-open' },
+  open: { label: 'Open—you could book', glyph: 'O', className: 'day-status-open' },
 };
 
 const LEGEND_STATUSES: DayStatus[] = ['booked', 'partly', 'seeking', 'open', 'unavailable'];
@@ -95,9 +100,19 @@ function sessionYear(session: Session): number {
 
 export function CalendarScreen() {
   const navigate = useNavigate();
-  const { sessions, series, years, loading: programmeLoading, error: programmeError } = useProgramme();
-  const { entries, loading: entriesLoading, error: entriesError } = useMyEntries();
+  // Plan §21 B14.6: the calendar merges every club the person has chosen to
+  // show. For a one-club person that is their club alone, as before.
+  const { clubs, current, multi, canFilter, loading, error: dataError, labelOf } = useMergedClubs();
+  const { currentClubId } = useClubs();
   const { onBehalfOfMemberId, actingAsName } = useEffectiveMember();
+  /** Every year any shown club has published, newest first. */
+  const years = useMemo(
+    () => [...new Set(clubs.flatMap((c) => c.years))].sort((a, b) => b - a),
+    [clubs],
+  );
+  const clashes = useMemo(() => findClashes(clubs), [clubs]);
+  /** The club "Set availability…" acts on when there is no choice to make: the only one in view. */
+  const soleClub = clubs.length === 1 ? clubs[0]! : current;
 
   const today = todayNZ();
   const currentYear = entryYear(today);
@@ -132,7 +147,6 @@ export function CalendarScreen() {
   const [bulkError, setBulkError] = useState<string | null>(null);
   const [bulkNotice, setBulkNotice] = useState<string | null>(null);
 
-  const loading = programmeLoading || entriesLoading;
   const minYear = years.length > 0 ? Math.min(...years) : currentYear;
   const maxYear = years.length > 0 ? Math.max(...years) : currentYear;
   const horizonEnd: IsoDate = `${maxYear}-12-31`;
@@ -142,11 +156,11 @@ export function CalendarScreen() {
     setAnchorDate(date);
   }
 
-  function handleDayCellClick(cell: MonthDayCell) {
-    if (cell.sessions.length === 0) return;
-    if (cell.sessions.length === 1) {
-      const session = cell.sessions[0]!;
-      navigate(`/session/${sessionYear(session)}/${session.id}`);
+  function handleDayCellClick(cell: MergedDayCell) {
+    if (cell.clubSessions.length === 0) return;
+    if (cell.clubSessions.length === 1) {
+      const { clubId, session } = cell.clubSessions[0]!;
+      navigate(sessionPath(clubId, currentClubId, sessionYear(session), session.id));
       return;
     }
     goToDate(cell.date);
@@ -185,7 +199,14 @@ export function CalendarScreen() {
     }
   }
 
-  async function handleConfirmBulk(input: { status: BulkAvailabilityStatus; weekdays: Weekday[]; fromDate: IsoDate; toDate: IsoDate }) {
+  async function handleConfirmBulk(input: {
+    status: BulkAvailabilityStatus;
+    weekdays: Weekday[];
+    fromDate: IsoDate;
+    toDate: IsoDate;
+    clubId?: string;
+  }) {
+    const targetClubId = input.clubId ?? soleClub.clubId;
     setBulkBusy(true);
     setBulkError(null);
     try {
@@ -197,10 +218,14 @@ export function CalendarScreen() {
           toDate: input.toDate,
         },
         ...(onBehalfOfMemberId ? { onBehalfOfMemberId } : {}),
+        // The club chosen in the dialog, or the only one in view. Left out when
+        // that is the current club, which the call acts in by default.
+        ...(targetClubId !== currentClubId ? { clubId: targetClubId } : {}),
       });
       setDialogOpen(false);
       const statusLabel = input.status === 'clear' ? 'cleared' : input.status;
-      const summary = `Marked ${result.updated} session${result.updated === 1 ? '' : 's'} as ${statusLabel}.`;
+      const where = multi ? ` at ${labelOf(targetClubId).name}` : '';
+      const summary = `Marked ${result.updated} session${result.updated === 1 ? '' : 's'}${where} as ${statusLabel}.`;
       const skippedDates = result.skipped.map((s) => formatDateNZ(s.date)).join(', ');
       setBulkNotice(result.skipped.length > 0 ? `${summary} Kept your bookings on: ${skippedDates}.` : summary);
     } catch (err) {
@@ -219,24 +244,39 @@ export function CalendarScreen() {
   }
 
   const listFrom = anchorDate ?? today;
-  const agenda = buildAgenda(listFrom, daysShown, sessions, entries);
+  const agenda = mergeAgenda(clubs, listFrom, daysShown, clashes);
   const lastShownDate = addDaysNZ(listFrom, daysShown - 1);
   const canShowMore = lastShownDate < horizonEnd;
 
-  const { weeks: monthWeeks, seriesKey: monthSeriesKey } = buildMonthGrid(viewYear, viewMonth, sessions, entries, series, today);
-  const yearOverview = buildYearOverview(yearViewYear, sessions, entries, series, today);
+  const { weeks: monthWeeks, seriesKey: monthSeriesKey } = mergeMonthGrid(clubs, viewYear, viewMonth, today, clashes);
+  const yearOverview = mergeYearOverview(clubs, yearViewYear, today, clashes);
+  // "Set availability…" acts on one club at a time (a club-scoped callable).
+  // With several clubs in view the dialog asks which; otherwise it is the one in view.
+  const availabilityClubs =
+    clubs.length > 1
+      ? clubs.map((c) => ({ id: c.clubId, name: labelOf(c.clubId).name, sessions: c.sessions, entries: c.entries }))
+      : undefined;
+  const clubShortName = multi ? (clubId: string) => labelOf(clubId).shortName : null;
 
   return (
     <div className="stack">
       <div className="card">
         <h1>Calendar</h1>
         {actingAsName && <p className="muted">Showing {actingAsName}&apos;s calendar.</p>}
+        {canFilter && <ClubFilter />}
         <button type="button" className="button button-primary" onClick={() => setDialogOpen(true)}>
           Set availability…
         </button>
       </div>
 
-      {(programmeError || entriesError) && <SubscriptionError resource="the calendar" />}
+      {dataError && <SubscriptionError resource="the calendar" />}
+
+      {clashes.dates.size > 0 && (
+        <div className="card alert-error" role="status">
+          You are booked at two clubs at the same time on{' '}
+          {[...clashes.dates].sort().map(formatDateNZ).join(', ')}.
+        </div>
+      )}
 
       {bulkNotice && (
         <div className="card alert-success" role="status">
@@ -281,15 +321,17 @@ export function CalendarScreen() {
             <div key={day.date} className="card">
               <h3>{formatDateNZ(day.date)}</h3>
               <ul className="roster-list">
-                {day.sessions.map(({ session, year, status }) => {
+                {day.sessions.map(({ session, year, status, clubId, clash }) => {
                   const meta = STATUS_META[status];
                   return (
-                    <li key={session.id}>
-                      <Link to={`/session/${year}/${session.id}`}>{session.title}</Link>
-                      {' — '}
+                    <li key={`${clubId}/${session.id}`}>
+                      <Link to={sessionPath(clubId, currentClubId, year, session.id)}>{session.title}</Link>
+                      {multi && <ClubBadge club={labelOf(clubId)} />}
+                      —
                       <span className={`status-pill ${meta.className}`}>
                         <span aria-hidden="true">{meta.glyph}</span> {meta.label}
                       </span>
+                      {clash && <span className="clash-pill">Clash</span>}
                     </li>
                   );
                 })}
@@ -327,13 +369,13 @@ export function CalendarScreen() {
             {monthWeeks.map((week, i) => (
               <div className="month-grid-week" key={i}>
                 {week.map((cell, j) => (
-                  <DayCell key={cell?.date ?? `blank-${i}-${j}`} cell={cell} today={today} onSelect={handleDayCellClick} />
+                  <DayCell key={cell?.date ?? `blank-${i}-${j}`} cell={cell} today={today} onSelect={handleDayCellClick} clubShortName={clubShortName} />
                 ))}
               </div>
             ))}
           </div>
 
-          {monthSeriesKey.length > 0 && <MonthSeriesKey entries={monthSeriesKey} />}
+          {monthSeriesKey.length > 0 && <MonthSeriesKey entries={monthSeriesKey} clubOf={multi ? labelOf : null} />}
 
           <Legend />
         </div>
@@ -372,7 +414,7 @@ export function CalendarScreen() {
                   {m.weeks.map((week, i) => (
                     <div className="month-grid-week" key={i}>
                       {week.map((cell, j) => (
-                        <DayCell key={cell?.date ?? `blank-${i}-${j}`} cell={cell} today={today} onSelect={handleDayCellClick} compact />
+                        <DayCell key={cell?.date ?? `blank-${i}-${j}`} cell={cell} today={today} onSelect={handleDayCellClick} compact clubShortName={clubShortName} />
                       ))}
                     </div>
                   ))}
@@ -385,8 +427,10 @@ export function CalendarScreen() {
 
       {dialogOpen && (
         <SetAvailabilityDialog
-          sessions={sessions}
-          entries={entries}
+          sessions={soleClub.sessions}
+          entries={soleClub.entries}
+          {...(availabilityClubs ? { clubOptions: availabilityClubs, defaultClubId: currentClubId } : {})}
+          {...(canFilter && !availabilityClubs ? { forClubName: labelOf(soleClub.clubId).shortName } : {})}
           defaultToDate={horizonEnd}
           busy={bulkBusy}
           error={bulkError}
@@ -403,11 +447,14 @@ function DayCell({
   today,
   onSelect,
   compact,
+  clubShortName,
 }: {
-  cell: MonthDayCell | null;
+  cell: MergedDayCell | null;
   today: IsoDate;
-  onSelect: (cell: MonthDayCell) => void;
+  onSelect: (cell: MergedDayCell) => void;
   compact?: boolean;
+  /** Set when more than one club is in view: names a club in the cell's label. */
+  clubShortName: ((clubId: string) => string) | null;
 }) {
   // Blank cells must carry the same size classes as real ones — a 48px blank
   // next to 22px compact cells makes the year grid's rows ragged.
@@ -415,18 +462,23 @@ function DayCell({
   const meta = STATUS_META[cell.status];
   const isToday = cell.date === today;
   const clickable = cell.sessions.length > 0;
-  const seriesSuffix = cell.seriesNames.length > 0 ? ` — ${cell.seriesNames.join(', ')}` : '';
+  const seriesSuffix = cell.seriesNames.length > 0 ? `—${cell.seriesNames.join(', ')}` : '';
   // Series names never substitute for the status colour/glyph (WCAG
   // 1.4.1) — they're appended to the same label the Legend already spells
   // out, both for the aria-label and (per plan §21) a `title` tooltip; the
   // Month key (below the grid) is the sighted-user decode ring in Month
   // view, but Year view has no key, so the label/tooltip carry it there.
-  const label = `${formatDateNZ(cell.date)}${isToday ? ' (today)' : ''} — ${meta.label}${seriesSuffix}`;
+  const clashSuffix = cell.clash ? '—booked at two clubs at once' : '';
+  // Who the member is playing with that day — and at which club, when more
+  // than one is in view — so hovering a booked day answers "booked with whom?".
+  const arrangements = describeDayArrangements(cell, clubShortName);
+  const arrangementSuffix = arrangements ? `—${arrangements}` : '';
+  const label = `${formatDateNZ(cell.date)}${isToday ? ' (today)' : ''}—${meta.label}${clashSuffix}${seriesSuffix}${arrangementSuffix}`;
   const fusionClasses = fusionClassName(cell.seriesRun);
   return (
     <button
       type="button"
-      className={`month-cell ${meta.className}${isToday ? ' month-cell-today' : ''}${compact ? ' month-cell-compact' : ''}${fusionClasses ? ` ${fusionClasses}` : ''}`}
+      className={`month-cell ${meta.className}${isToday ? ' month-cell-today' : ''}${compact ? ' month-cell-compact' : ''}${fusionClasses ? ` ${fusionClasses}` : ''}${cell.clash ? ' month-cell-clash' : ''}`}
       disabled={!clickable}
       aria-label={label}
       title={label}
@@ -444,7 +496,8 @@ function DayCell({
       {/* Always rendered (nbsp when statusless) so every cell is two lines
           tall — otherwise glyph-less cells are shorter and rows misalign. */}
       <span className="month-cell-glyph" aria-hidden="true">
-        {meta.glyph || '\u00A0'}
+        {/* A clash is flagged with "!" as well as the dashed outline — never colour or shape alone. */}
+        {cell.clash ? '!' : meta.glyph || '\u00A0'}
       </span>
     </button>
   );
@@ -460,7 +513,14 @@ function DayCell({
  * view gets no equivalent (too dense with 12 months on screen at once) —
  * its cells' aria-label/title carry the series name instead.
  */
-function MonthSeriesKey({ entries }: { entries: MonthSeriesKeyEntry[] }) {
+function MonthSeriesKey({
+  entries,
+  clubOf,
+}: {
+  entries: MergedSeriesKeyEntry[];
+  /** Set when more than one club is in view, to say which club each series is at. */
+  clubOf: ((clubId: string) => ClubChoice) | null;
+}) {
   return (
     <div className="calendar-series-key">
       <h3 className="calendar-series-key-heading">Series this month</h3>
@@ -469,10 +529,11 @@ function MonthSeriesKey({ entries }: { entries: MonthSeriesKeyEntry[] }) {
           const month = SHORT_MONTH_NAMES[Number(entry.dates[0]!.slice(5, 7)) - 1];
           const days = entry.dates.map((d) => Number(d.slice(8, 10))).join(', ');
           return (
-            <li className="calendar-series-key-item" key={entry.seriesId}>
+            <li className="calendar-series-key-item" key={`${entry.clubId}/${entry.seriesId}`}>
               <span className="calendar-series-key-swatch" aria-hidden="true" />
               <span>
-                {entry.name} — {days} {month}
+                {entry.name}—{days} {month}
+                {clubOf && <ClubBadge club={clubOf(entry.clubId)} />}
               </span>
             </li>
           );

@@ -112,7 +112,7 @@ struct TeamPanelView: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Other teams in this series").font(.subheadline.weight(.semibold))
                 ForEach(otherTeams) { other in
-                    Text("\(other.name) — captain \(directory.nameOf(other.captainMemberId)) · "
+                    Text("\(other.name)—captain \(directory.nameOf(other.captainMemberId)) · "
                          + "\(Fmt.pluralised(other.members.count, "member")) · \(other.status.rawValue)")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)

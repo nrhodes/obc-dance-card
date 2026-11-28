@@ -23,7 +23,7 @@ export function checkRealProject(projectId: string | undefined, options: RealPro
   }
   if (projectId.startsWith('demo-') && !options.allowDemo) {
     throw new Error(
-      `Refusing to run against "${projectId}" — it looks like an emulator-only demo project. ` +
+      `Refusing to run against "${projectId}"—it looks like an emulator-only demo project. ` +
         'Pass --allow-demo if you really mean to run this against the emulator.',
     );
   }

@@ -2,6 +2,8 @@ import { Suspense, lazy } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './auth/AuthProvider';
 import { ClubProvider } from './club/ClubProvider';
+import { ClubSessionRedirect } from './club/ClubSessionRedirect';
+import { OtherClubsProvider } from './club/merged/OtherClubsProvider';
 import { ActingAsProvider } from './admin/ActingAsProvider';
 import { MembersDirectoryProvider } from './members/MembersDirectoryProvider';
 import { ProgrammeProvider } from './programme/ProgrammeProvider';
@@ -57,7 +59,9 @@ export function App() {
                         <NotificationsProvider>
                           <VisitorsProvider>
                             <TeamsProvider>
-                              <AppShell />
+                              <OtherClubsProvider>
+                                <AppShell />
+                              </OtherClubsProvider>
                             </TeamsProvider>
                           </VisitorsProvider>
                         </NotificationsProvider>
@@ -74,6 +78,7 @@ export function App() {
             <Route path="/programme" element={<ProgrammeScreen />} />
             <Route path="/calendar" element={<CalendarScreen />} />
             <Route path="/session/:year/:sessionId" element={<SessionScreen />} />
+            <Route path="/c/:clubId/session/:year/:sessionId" element={<ClubSessionRedirect />} />
             <Route path="/members" element={<MembersScreen />} />
             <Route path="/invites" element={<InvitesScreen />} />
             <Route path="/notifications" element={<NotificationsScreen />} />

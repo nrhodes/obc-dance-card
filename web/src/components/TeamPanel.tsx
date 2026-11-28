@@ -175,7 +175,7 @@ export function TeamPanel({
             <ul className="roster-list">
               {otherTeams.map((t) => (
                 <li key={t.id}>
-                  {t.name} &mdash; captain {nameOf(t.captainMemberId)} &middot; {t.members.length} member
+                  {t.name}&mdash;captain {nameOf(t.captainMemberId)} &middot; {t.members.length} member
                   {t.members.length === 1 ? '' : 's'} &middot; {t.status}
                 </li>
               ))}

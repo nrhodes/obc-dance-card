@@ -18,6 +18,10 @@ export interface ClubChoice {
   id: ClubId;
   /** The club's display name, or its id until the club record has loaded. */
   name: string;
+  /** For a badge beside one of this club's items; the name (or id) until loaded. */
+  shortName: string;
+  /** The club's accent colour, `#rrggbb`, when it has one. */
+  colour?: string;
 }
 
 export interface ClubsState {
@@ -25,10 +29,21 @@ export interface ClubsState {
   clubs: ClubChoice[];
   currentClubId: ClubId;
   selectClub: (clubId: ClubId) => void;
+  /**
+   * The clubs whose sessions the person-centred screens (My card, Calendar)
+   * merge — a subset of `clubs`, in the same order, never empty while the
+   * person has a club. A club left out is still reachable through the
+   * switcher; it is just not mixed into the merged views.
+   */
+  shownClubIds: ClubId[];
+  /** Show exactly these clubs. Ignored if it would leave none shown. */
+  setShownClubs: (shown: ClubId[]) => void;
 }
 
 export const ClubsContext = createContext<ClubsState>({
   clubs: [],
   currentClubId: DEFAULT_CLUB_ID,
   selectClub: () => {},
+  shownClubIds: [],
+  setShownClubs: () => {},
 });

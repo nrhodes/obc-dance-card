@@ -262,7 +262,7 @@ export function ProgrammeImportScreen() {
 
           {groupedErrors.map(({ file, errors }) => (
             <div key={file}>
-              <h3>Errors — {FILE_LABELS[file] ?? file}</h3>
+              <h3>Errors—{FILE_LABELS[file] ?? file}</h3>
               <div style={{ overflowX: 'auto' }}>
                 <table>
                   <thead>
@@ -286,7 +286,7 @@ export function ProgrammeImportScreen() {
 
           {reportKind === 'import' && report.errors.length === 0 && (
             <p>
-              Draft {year} imported. Publish it from the list below when it&apos;s ready — members will be notified.
+              Draft {year} imported. Publish it from the list below when it&apos;s ready—members will be notified.
             </p>
           )}
         </div>
