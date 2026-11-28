@@ -29,7 +29,7 @@ import {
   readStoredClub,
   resolveShownClubs,
   storeClub,
-  withClubShown,
+  hiddenForShown,
 } from './clubChoice';
 
 /** What the header and the club badges need from a club's record. */
@@ -137,9 +137,10 @@ export function ClubProvider({ children }: { children: ReactNode }) {
   // same on every device. It is applied here at once and confirmed by the
   // `users/{uid}` snapshot; if saving fails it falls back to what is saved.
   const savesInFlight = useRef(0);
-  const setClubShown = useCallback(
-    (clubId: ClubId, shown: boolean) => {
-      const next = withClubShown(clubIds, hidden, clubId, shown);
+  const setShownClubs = useCallback(
+    (shown: ClubId[]) => {
+      const next = hiddenForShown(clubIds, shown);
+      if (!next) return; // would show no club at all
       setPendingHidden(next);
       savesInFlight.current += 1;
       setHiddenClubs({ hiddenClubIds: next })
@@ -156,7 +157,7 @@ export function ClubProvider({ children }: { children: ReactNode }) {
           if (savesInFlight.current === 0) setPendingHidden(null);
         });
     },
-    [clubIds, hidden],
+    [clubIds],
   );
 
   const clubsState = useMemo<ClubsState>(
@@ -170,9 +171,9 @@ export function ClubProvider({ children }: { children: ReactNode }) {
       currentClubId,
       selectClub,
       shownClubIds: resolveShownClubs(clubIds, hidden),
-      setClubShown,
+      setShownClubs,
     }),
-    [clubIds, labels, currentClubId, selectClub, hidden, setClubShown],
+    [clubIds, labels, currentClubId, selectClub, hidden, setShownClubs],
   );
 
   if (!loaded) return <p>Loading…</p>;

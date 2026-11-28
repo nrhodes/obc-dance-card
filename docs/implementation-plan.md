@@ -2032,8 +2032,11 @@ header switcher alone, with every screen scoped to the chosen club.
 - **One-club members see no change** (Neil): no filter, no badges, nothing extra
   read. Their Home and Calendar tests were left untouched.
 - **"Clubs shown"** (Neil: "a way to see only one club, or better a subset — I may
-  be an associate member of a club yet rarely play there"). Checkboxes at the top
-  of My card and Calendar choose which clubs are merged. One choice serves both
+  be an associate member of a club yet rarely play there"). One line at the top
+  of My card and Calendar — "Clubs shown: All", or the shown clubs' short names —
+  opens a dialog of checkboxes with Save and Cancel (Neil: it is changed rarely,
+  so it should not take up the page). At least one club must stay ticked. One
+  choice serves both
   screens and is saved on the person's account, so it is the same on every
   device (Neil): `users/{uid}.hiddenClubIds`, written only by the person-level
   callable `setHiddenClubs({ hiddenClubIds })`, which keeps only clubs the caller

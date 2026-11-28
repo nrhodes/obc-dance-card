@@ -205,7 +205,7 @@ describe('AppShell', () => {
       currentClubId: 'testclub',
       selectClub,
       shownClubIds: ['orewa', 'testclub'],
-      setClubShown: vi.fn(),
+      setShownClubs: vi.fn(),
     };
     const user = userEvent.setup();
     render(

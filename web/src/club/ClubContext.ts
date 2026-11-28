@@ -36,7 +36,8 @@ export interface ClubsState {
    * switcher; it is just not mixed into the merged views.
    */
   shownClubIds: ClubId[];
-  setClubShown: (clubId: ClubId, shown: boolean) => void;
+  /** Show exactly these clubs. Ignored if it would leave none shown. */
+  setShownClubs: (shown: ClubId[]) => void;
 }
 
 export const ClubsContext = createContext<ClubsState>({
@@ -44,5 +45,5 @@ export const ClubsContext = createContext<ClubsState>({
   currentClubId: DEFAULT_CLUB_ID,
   selectClub: () => {},
   shownClubIds: [],
-  setClubShown: () => {},
+  setShownClubs: () => {},
 });

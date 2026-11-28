@@ -5,7 +5,8 @@ import {
   readStoredClub,
   resolveShownClubs,
   storeClub,
-  withClubShown,
+  describeShownClubs,
+  hiddenForShown,
 } from './clubChoice';
 
 describe('chooseClub', () => {
@@ -53,19 +54,25 @@ describe('which clubs the merged views show', () => {
     expect(resolveShownClubs([], ['b'])).toEqual([]);
   });
 
-  it('hides and re-shows a club, but refuses to hide the last one shown', () => {
-    const clubs = ['a', 'b', 'c'];
-    let hidden = withClubShown(clubs, [], 'b', false);
-    expect(resolveShownClubs(clubs, hidden)).toEqual(['a', 'c']);
-    hidden = withClubShown(clubs, hidden, 'c', false);
-    expect(resolveShownClubs(clubs, hidden)).toEqual(['a']);
-    hidden = withClubShown(clubs, hidden, 'a', false); // the last one: ignored
-    expect(resolveShownClubs(clubs, hidden)).toEqual(['a']);
-    hidden = withClubShown(clubs, hidden, 'b', true);
-    expect(resolveShownClubs(clubs, hidden)).toEqual(['a', 'b']);
+  it('works out what to hide for a chosen set, ignoring clubs that are not the person’s', () => {
+    expect(hiddenForShown(['a', 'b', 'c'], ['a', 'c'])).toEqual(['b']);
+    expect(hiddenForShown(['a', 'b'], ['a', 'b'])).toEqual([]);
+    expect(hiddenForShown(['a', 'b'], ['b', 'gone'])).toEqual(['a']);
   });
 
-  it('drops a club the person has since left from what is stored', () => {
-    expect(withClubShown(['a', 'b'], ['gone'], 'b', false)).toEqual(['b']);
+  it('refuses a choice that would show no club', () => {
+    expect(hiddenForShown(['a', 'b'], [])).toBeNull();
+    expect(hiddenForShown(['a', 'b'], ['gone'])).toBeNull();
+  });
+
+  it('describes the choice as "All" or the shown clubs’ short names', () => {
+    const clubs = [
+      { id: 'a', shortName: 'Orewa' },
+      { id: 'b', shortName: 'Test' },
+      { id: 'c', shortName: 'Kaipara' },
+    ];
+    expect(describeShownClubs(clubs, ['a', 'b', 'c'])).toBe('All');
+    expect(describeShownClubs(clubs, ['a'])).toBe('Orewa');
+    expect(describeShownClubs(clubs, ['c', 'a'])).toBe('Orewa, Kaipara');
   });
 });

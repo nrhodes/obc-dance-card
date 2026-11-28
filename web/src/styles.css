@@ -1119,31 +1119,21 @@ td {
 
 /* Merged multi-club views (plan §21 B14.6) */
 
-/* "Clubs shown" — only ever rendered for a person in more than one club. */
+/* "Clubs shown: …" — one line, only ever rendered for a person in more
+   than one club. The value is a link-style button that opens the dialog. */
 .club-filter {
-  border: none;
-  padding: 0;
   margin: 0;
-  min-width: 0;
-}
-
-.club-filter legend {
-  font-weight: 600;
-  padding: 0;
-  margin-bottom: var(--space-1);
-}
-
-.club-filter-options {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 var(--space-3);
-}
-
-.club-filter-option {
-  /* A long club name wraps inside its option rather than widening the page
+  /* A long list of club names wraps rather than widening the page
      (WCAG 1.4.10 reflow at 320px / 200% text). */
-  min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.club-filter-button {
+  min-height: var(--tap-target);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  white-space: normal;
 }
 
 /* Which club an item is at. Text carries the meaning; the border colour is

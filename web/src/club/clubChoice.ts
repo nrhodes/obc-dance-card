@@ -51,16 +51,21 @@ export function resolveShownClubs(clubIds: readonly ClubId[], hidden: readonly C
   return shown.length > 0 ? shown : [...clubIds];
 }
 
-/** The hidden set after showing or hiding one club; refuses to hide the last one shown. */
-export function withClubShown(
-  clubIds: readonly ClubId[],
-  hidden: readonly ClubId[],
-  clubId: ClubId,
-  shown: boolean,
-): ClubId[] {
-  const current = resolveShownClubs(clubIds, hidden);
-  if (shown) return hidden.filter((id) => id !== clubId);
-  if (current.length === 1 && current[0] === clubId) return [...hidden];
-  // Rebuilt from what is on screen, so a stale stored id (a club since left) is dropped.
-  return clubIds.filter((id) => id === clubId || !current.includes(id));
+/**
+ * The hidden set that leaves exactly `shown` on screen, or `null` when that
+ * would be no club at all — at least one always stays shown. Ids that are
+ * not the person's clubs are ignored either way.
+ */
+export function hiddenForShown(clubIds: readonly ClubId[], shown: readonly ClubId[]): ClubId[] | null {
+  if (!clubIds.some((id) => shown.includes(id))) return null;
+  return clubIds.filter((id) => !shown.includes(id));
+}
+
+/** "All" when every club is shown, otherwise the shown clubs' short names — for the "Clubs shown: …" line. */
+export function describeShownClubs(
+  clubs: ReadonlyArray<{ id: ClubId; shortName: string }>,
+  shownClubIds: readonly ClubId[],
+): string {
+  const shown = clubs.filter((c) => shownClubIds.includes(c.id));
+  return shown.length === clubs.length ? 'All' : shown.map((c) => c.shortName).join(', ');
 }

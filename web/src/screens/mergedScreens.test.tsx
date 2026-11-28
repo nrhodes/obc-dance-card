@@ -123,7 +123,7 @@ function testClubData(entries: Entry[]): ClubCardData {
   return { clubId: 'testclub', ...programmeParts('Test Pairs'), entries, teams: [], loading: false, error: null };
 }
 
-const setClubShown = vi.fn();
+const setShownClubs = vi.fn();
 const selectClub = vi.fn();
 
 function clubsState(overrides: Partial<ClubsState> = {}): ClubsState {
@@ -135,7 +135,7 @@ function clubsState(overrides: Partial<ClubsState> = {}): ClubsState {
     currentClubId: 'orewa',
     selectClub,
     shownClubIds: ['orewa', 'testclub'],
-    setClubShown,
+    setShownClubs,
     ...overrides,
   };
 }
@@ -166,7 +166,7 @@ function renderAt(path: string, opts: { clubs?: ClubsState; other?: ClubCardData
 beforeEach(() => {
   currentEntries = [];
   actingAs = undefined;
-  setClubShown.mockReset();
+  setShownClubs.mockReset();
   selectClub.mockReset();
 });
 
@@ -198,24 +198,47 @@ describe('My card across clubs', () => {
     expect(screen.getByRole('status').textContent).toMatch(/booked at two clubs at the same time/);
   });
 
-  it('offers “Clubs shown” and passes a change on', async () => {
+  it('shows “Clubs shown: All” as one line, and changes it through a dialog', async () => {
     renderAt('/');
-    const group = screen.getByRole('group', { name: 'Clubs shown' });
-    const test = within(group).getByRole('checkbox', { name: 'TestClub' }) as HTMLInputElement;
-    expect(test.checked).toBe(true);
-    await userEvent.setup().click(test);
-    expect(setClubShown).toHaveBeenCalledWith('testclub', false);
+    const user = userEvent.setup();
+    expect(screen.queryByRole('checkbox')).toBeNull(); // nothing to tick on the page itself
+    await user.click(screen.getByRole('button', { name: 'Clubs shown: All. Change' }));
+
+    const dialog = screen.getByRole('dialog', { name: 'Clubs shown' });
+    const orewa = within(dialog).getByRole('checkbox', { name: 'Orewa Bridge Club' }) as HTMLInputElement;
+    const test = within(dialog).getByRole('checkbox', { name: 'TestClub' }) as HTMLInputElement;
+    expect([orewa.checked, test.checked]).toEqual([true, true]);
+
+    await user.click(test);
+    // Orewa is now the only one ticked, so it cannot be unticked: none is not allowed.
+    expect(orewa.disabled).toBe(true);
+    expect(setShownClubs).not.toHaveBeenCalled(); // nothing is saved until Save
+    await user.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(setShownClubs).toHaveBeenCalledWith(['orewa']);
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('leaves a hidden club out entirely, drops the badges, and will not let the last club be hidden', () => {
+  it('cancelling the dialog changes nothing', async () => {
+    renderAt('/');
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: /^Clubs shown/ }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('checkbox', { name: 'TestClub' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+    expect(setShownClubs).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('leaves a hidden club out entirely, drops the badges, and names the club still shown', async () => {
     currentEntries = [entry({ id: 'orewa-entry' })];
     renderAt('/', { clubs: clubsState({ shownClubIds: ['orewa'] }), other: null });
     expect(screen.getByText('Orewa Pairs')).toBeTruthy();
     expect(screen.queryByText('Test Pairs')).toBeNull();
     expect(document.querySelector('.club-badge')).toBeNull();
-    const group = screen.getByRole('group', { name: 'Clubs shown' });
-    expect((within(group).getByRole('checkbox', { name: 'Orewa Bridge Club' }) as HTMLInputElement).disabled).toBe(true);
-    expect((within(group).getByRole('checkbox', { name: 'TestClub' }) as HTMLInputElement).checked).toBe(false);
+
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Clubs shown: Orewa. Change' }));
+    const dialog = screen.getByRole('dialog');
+    expect((within(dialog).getByRole('checkbox', { name: 'Orewa Bridge Club' }) as HTMLInputElement).disabled).toBe(true);
+    expect((within(dialog).getByRole('checkbox', { name: 'TestClub' }) as HTMLInputElement).checked).toBe(false);
   });
 
   it('shows only the other club when the current one is hidden, still badged', () => {
@@ -235,7 +258,7 @@ describe('My card across clubs', () => {
     renderAt('/', { other: testClubData([entry({ id: 'test-entry' })]) });
     expect(screen.getByText('Orewa Pairs')).toBeTruthy();
     expect(screen.queryByText('Test Pairs')).toBeNull();
-    expect(screen.queryByRole('group', { name: 'Clubs shown' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Clubs shown/ })).toBeNull();
     expect(document.querySelector('.club-badge')).toBeNull();
   });
 
