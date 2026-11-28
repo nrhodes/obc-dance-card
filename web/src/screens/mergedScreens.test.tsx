@@ -33,7 +33,8 @@ vi.mock('../admin/useEffectiveMember', () => ({
   }),
 }));
 vi.mock('../firebase', () => ({ db: {} }));
-vi.mock('../api', () => ({ setBulkSoloStatus: vi.fn() }));
+const setBulkSoloStatusMock = vi.fn();
+vi.mock('../api', () => ({ setBulkSoloStatus: (...args: unknown[]) => setBulkSoloStatusMock(...args) }));
 vi.mock('@obc/shared', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   todayNZ: () => '2099-01-01',
@@ -167,6 +168,8 @@ beforeEach(() => {
   currentEntries = [];
   actingAs = undefined;
   setShownClubs.mockReset();
+  setBulkSoloStatusMock.mockReset();
+  setBulkSoloStatusMock.mockResolvedValue({ updated: 1, skipped: [] });
   selectClub.mockReset();
 });
 
@@ -281,8 +284,6 @@ describe('Calendar across clubs', () => {
     expect(within(test).getByText('Test')).toBeTruthy();
     expect(test.textContent).toMatch(/Open/);
     expect(screen.getByRole('link', { name: 'Test Pairs' }).getAttribute('href')).toBe(`/c/testclub/session/2099/${SESSION_ID}`);
-    // The bulk action is one club's, and says which.
-    expect(screen.getByRole('button', { name: 'Set availability at Orewa…' })).toBeTruthy();
     expect(screen.queryByText('Clash')).toBeNull();
   });
 
@@ -296,6 +297,59 @@ describe('Calendar across clubs', () => {
     await user.click(screen.getByRole('tab', { name: 'Month' }));
     const cell = screen.getByRole('button', { name: /12 Jan.*booked at two clubs at once/ });
     expect(cell.className).toContain('month-cell-clash');
+  });
+});
+
+describe('“Set availability…” across clubs', () => {
+  async function openDialog() {
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Set availability…' }));
+    return { user, dialog: screen.getByRole('dialog', { name: 'Set availability' }) };
+  }
+
+  it('asks which club, starting on the current one, and leaves clubId out for it', async () => {
+    renderAt('/calendar');
+    const { user, dialog } = await openDialog();
+    const club = within(dialog).getByLabelText('Club') as HTMLSelectElement;
+    expect(club.value).toBe('orewa');
+    expect([...club.options].map((o) => o.textContent)).toEqual(['Orewa Bridge Club', 'TestClub']);
+
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Monday' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Confirm' }));
+    expect(setBulkSoloStatusMock).toHaveBeenCalledTimes(1);
+    expect(setBulkSoloStatusMock.mock.calls[0]![0]).not.toHaveProperty('clubId');
+    expect(await screen.findByText(/Marked 1 session at Orewa Bridge Club as available\./)).toBeTruthy();
+  });
+
+  it('sets it at the other club when that is chosen, previewing that club’s sessions', async () => {
+    // Booked at TestClub on the Monday, so the preview there skips it; Orewa's would not.
+    renderAt('/calendar', { other: testClubData([entry({ id: 'test-entry' })]) });
+    const { user, dialog } = await openDialog();
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Monday' }));
+    expect(within(dialog).getByRole('status').textContent).toMatch(/about 1 session as available\.$/);
+
+    await user.selectOptions(within(dialog).getByLabelText('Club'), 'testclub');
+    expect(within(dialog).getByRole('status').textContent).toMatch(/1 booked session will not be changed/);
+
+    await user.click(within(dialog).getByRole('button', { name: 'Confirm' }));
+    expect(setBulkSoloStatusMock.mock.calls[0]![0]).toMatchObject({ clubId: 'testclub', status: 'available' });
+    expect(await screen.findByText(/at TestClub as available/)).toBeTruthy();
+  });
+
+  it('offers no choice with one club in view, and acts on that club even when it is not the current one', async () => {
+    renderAt('/calendar', { clubs: clubsState({ shownClubIds: ['testclub'] }) });
+    const { user, dialog } = await openDialog();
+    expect(within(dialog).queryByLabelText('Club')).toBeNull();
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Monday' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Confirm' }));
+    expect(setBulkSoloStatusMock.mock.calls[0]![0]).toMatchObject({ clubId: 'testclub' });
+  });
+
+  it('has no spaces around the em dash in the status options', async () => {
+    renderAt('/calendar');
+    const { dialog } = await openDialog();
+    expect(dialog.textContent).toContain('Available—Show me as free on the noticeboard—anyone can invite me.');
+    expect(dialog.textContent).not.toMatch(/ — /);
   });
 });
 

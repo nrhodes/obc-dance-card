@@ -111,6 +111,8 @@ export function CalendarScreen() {
     [clubs],
   );
   const clashes = useMemo(() => findClashes(clubs), [clubs]);
+  /** The club "Set availability…" acts on when there is no choice to make: the only one in view. */
+  const soleClub = clubs.length === 1 ? clubs[0]! : current;
 
   const today = todayNZ();
   const currentYear = entryYear(today);
@@ -197,7 +199,14 @@ export function CalendarScreen() {
     }
   }
 
-  async function handleConfirmBulk(input: { status: BulkAvailabilityStatus; weekdays: Weekday[]; fromDate: IsoDate; toDate: IsoDate }) {
+  async function handleConfirmBulk(input: {
+    status: BulkAvailabilityStatus;
+    weekdays: Weekday[];
+    fromDate: IsoDate;
+    toDate: IsoDate;
+    clubId?: string;
+  }) {
+    const targetClubId = input.clubId ?? soleClub.clubId;
     setBulkBusy(true);
     setBulkError(null);
     try {
@@ -209,10 +218,14 @@ export function CalendarScreen() {
           toDate: input.toDate,
         },
         ...(onBehalfOfMemberId ? { onBehalfOfMemberId } : {}),
+        // The club chosen in the dialog, or the only one in view. Left out when
+        // that is the current club, which the call acts in by default.
+        ...(targetClubId !== currentClubId ? { clubId: targetClubId } : {}),
       });
       setDialogOpen(false);
       const statusLabel = input.status === 'clear' ? 'cleared' : input.status;
-      const summary = `Marked ${result.updated} session${result.updated === 1 ? '' : 's'} as ${statusLabel}.`;
+      const where = multi ? ` at ${labelOf(targetClubId).name}` : '';
+      const summary = `Marked ${result.updated} session${result.updated === 1 ? '' : 's'}${where} as ${statusLabel}.`;
       const skippedDates = result.skipped.map((s) => formatDateNZ(s.date)).join(', ');
       setBulkNotice(result.skipped.length > 0 ? `${summary} Kept your bookings on: ${skippedDates}.` : summary);
     } catch (err) {
@@ -237,9 +250,13 @@ export function CalendarScreen() {
 
   const { weeks: monthWeeks, seriesKey: monthSeriesKey } = mergeMonthGrid(clubs, viewYear, viewMonth, today, clashes);
   const yearOverview = mergeYearOverview(clubs, yearViewYear, today, clashes);
-  // "Set availability…" is one club's action (a club-scoped callable): the current club's.
+  // "Set availability…" acts on one club at a time (a club-scoped callable).
+  // With several clubs in view the dialog asks which; otherwise it is the one in view.
+  const availabilityClubs =
+    clubs.length > 1
+      ? clubs.map((c) => ({ id: c.clubId, name: labelOf(c.clubId).name, sessions: c.sessions, entries: c.entries }))
+      : undefined;
   const clubShortName = multi ? (clubId: string) => labelOf(clubId).shortName : null;
-  const availabilityLabel = multi ? `Set availability at ${labelOf(currentClubId).shortName}…` : 'Set availability…';
 
   return (
     <div className="stack">
@@ -248,7 +265,7 @@ export function CalendarScreen() {
         {actingAsName && <p className="muted">Showing {actingAsName}&apos;s calendar.</p>}
         {canFilter && <ClubFilter />}
         <button type="button" className="button button-primary" onClick={() => setDialogOpen(true)}>
-          {availabilityLabel}
+          Set availability…
         </button>
       </div>
 
@@ -410,8 +427,9 @@ export function CalendarScreen() {
 
       {dialogOpen && (
         <SetAvailabilityDialog
-          sessions={current.sessions}
-          entries={current.entries}
+          sessions={soleClub.sessions}
+          entries={soleClub.entries}
+          {...(availabilityClubs ? { clubOptions: availabilityClubs, defaultClubId: currentClubId } : {})}
           defaultToDate={horizonEnd}
           busy={bulkBusy}
           error={bulkError}

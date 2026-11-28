@@ -13,34 +13,74 @@
  * seconds between client and server render is not worth chasing here).
  */
 import { useState } from 'react';
-import { WEEKDAYS, todayNZ, type Entry, type IsoDate, type Session, type Weekday } from '@obc/shared';
+import { WEEKDAYS, todayNZ, type ClubId, type Entry, type IsoDate, type Session, type Weekday } from '@obc/shared';
 import { Dialog } from './Dialog';
 import { previewBulkAvailability } from '../lib/bulkAvailability';
 
 export type BulkAvailabilityStatus = 'available' | 'unavailable' | 'clear';
 
+/** One club the availability can be set at (plan §21 B14.6), with what the preview needs. */
+export interface AvailabilityClubOption {
+  id: ClubId;
+  name: string;
+  sessions: readonly Session[];
+  entries: readonly Entry[];
+}
+
 export interface SetAvailabilityDialogProps {
   sessions: readonly Session[];
   entries: readonly Entry[];
+  /**
+   * Given only when the person has more than one club in view: the dialog
+   * then asks which club, previews against that club's sessions, and reports
+   * the choice as `clubId`. Availability is always set one club at a time.
+   */
+  clubOptions?: readonly AvailabilityClubOption[];
+  /** Which of `clubOptions` starts selected; the first when absent or not among them. */
+  defaultClubId?: ClubId;
   /** Default `toDate` — the end of the newest loaded published year. */
   defaultToDate: IsoDate;
   busy: boolean;
   error: string | null;
   onClose: () => void;
-  onConfirm: (input: { status: BulkAvailabilityStatus; weekdays: Weekday[]; fromDate: IsoDate; toDate: IsoDate }) => void;
+  onConfirm: (input: {
+    status: BulkAvailabilityStatus;
+    weekdays: Weekday[];
+    fromDate: IsoDate;
+    toDate: IsoDate;
+    /** Set only when `clubOptions` was given. */
+    clubId?: ClubId;
+  }) => void;
 }
 
 const STATUS_OPTIONS: Array<{ value: BulkAvailabilityStatus; label: string; blurb: string }> = [
-  { value: 'available', label: 'Available', blurb: 'Show me as free on the noticeboard — anyone can invite me.' },
+  { value: 'available', label: 'Available', blurb: 'Show me as free on the noticeboard—anyone can invite me.' },
   { value: 'unavailable', label: 'Unavailable', blurb: "Don't show me as free and don't let others invite me." },
-  { value: 'clear', label: 'Clear', blurb: "Remove any noticeboard listing or unavailable marker — back to nothing set." },
+  { value: 'clear', label: 'Clear', blurb: "Remove any noticeboard listing or unavailable marker—back to nothing set." },
 ];
 
 function capitalize(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
-export function SetAvailabilityDialog({ sessions, entries, defaultToDate, busy, error, onClose, onConfirm }: SetAvailabilityDialogProps) {
+export function SetAvailabilityDialog({
+  sessions: onlySessions,
+  entries: onlyEntries,
+  clubOptions,
+  defaultClubId,
+  defaultToDate,
+  busy,
+  error,
+  onClose,
+  onConfirm,
+}: SetAvailabilityDialogProps) {
+  const choosing = clubOptions != null && clubOptions.length > 1;
+  const [clubId, setClubId] = useState<ClubId | undefined>(() =>
+    choosing ? (clubOptions.find((c) => c.id === defaultClubId) ?? clubOptions[0]!).id : undefined,
+  );
+  const chosen = choosing ? clubOptions.find((c) => c.id === clubId) : undefined;
+  const sessions = chosen?.sessions ?? onlySessions;
+  const entries = chosen?.entries ?? onlyEntries;
   const [status, setStatus] = useState<BulkAvailabilityStatus>('available');
   const [weekdays, setWeekdays] = useState<Weekday[]>([]);
   const [fromDate, setFromDate] = useState<IsoDate>(todayNZ());
@@ -64,13 +104,27 @@ export function SetAvailabilityDialog({ sessions, entries, defaultToDate, busy, 
         </div>
       )}
 
+      {choosing && (
+        <div className="field">
+          <label htmlFor="bulk-club">Club</label>
+          <select id="bulk-club" value={clubId} onChange={(e) => setClubId(e.target.value)} disabled={busy}>
+            {clubOptions.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
       <fieldset className="fieldset-plain">
         <legend>Status</legend>
         {STATUS_OPTIONS.map((opt) => (
           <label key={opt.value} className="checkbox-field radio-option">
             <input type="radio" name="bulk-status" value={opt.value} checked={status === opt.value} onChange={() => setStatus(opt.value)} />
             <span>
-              <strong>{opt.label}</strong> — {opt.blurb}
+              {/* No spaces around the em dash (Neil, 2026-11-29). */}
+              <strong>{opt.label}</strong>—{opt.blurb}
             </span>
           </label>
         ))}
@@ -116,7 +170,7 @@ export function SetAvailabilityDialog({ sessions, entries, defaultToDate, busy, 
           type="button"
           className="button button-primary"
           disabled={!canConfirm}
-          onClick={() => onConfirm({ status, weekdays, fromDate, toDate })}
+          onClick={() => onConfirm({ status, weekdays, fromDate, toDate, ...(choosing && clubId ? { clubId } : {}) })}
         >
           {busy ? 'Working…' : 'Confirm'}
         </button>

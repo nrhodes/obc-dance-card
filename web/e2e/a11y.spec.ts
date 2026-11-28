@@ -70,9 +70,7 @@ test.describe('accessibility (axe)', () => {
     await assertNoSeriousViolations(page, '/calendar (Month mode)');
     await page.getByRole('tab', { name: 'Year' }).click();
     await assertNoSeriousViolations(page, '/calendar (Year mode)');
-    // The seeded admin belongs to two clubs, so the button names the club it
-    // acts on ("Set availability at Orewa…"); a one-club member sees no name.
-    await page.getByRole('button', { name: /^Set availability/ }).click();
+    await page.getByRole('button', { name: 'Set availability…' }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
     await assertNoSeriousViolations(page, '/calendar (Set availability… dialog)');
     await page.keyboard.press('Escape');
