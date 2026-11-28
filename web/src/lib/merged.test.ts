@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Entry, Series, Session, WeekdayProgramme } from '@obc/shared';
 import {
   combineDayStatus,
+  describeDayArrangements,
   entryKey,
   findClashes,
   mergeAgenda,
@@ -237,5 +238,49 @@ describe('mergeMonthGrid / mergeYearOverview', () => {
     const january = year[0]!.weeks.flat().find((c) => c?.date === MON)!;
     expect(january.clash).toBe(true);
     expect(january.status).toBe('booked');
+  });
+});
+
+describe('describeDayArrangements (a day cell’s hover text)', () => {
+  const cellOn = (slices: ClubSlice[], date = MON) =>
+    mergeMonthGrid(slices, 2099, 1, TODAY, findClashes(slices))
+      .weeks.flat()
+      .find((c) => c?.date === date)!;
+  const shortName = (clubId: string) => ({ a: 'Orewa', b: 'Test' })[clubId] ?? clubId;
+
+  it('says who a one-club member is playing with, with no club named', () => {
+    expect(describeDayArrangements(cellOn([club('a', { entries: [entry({})] })]), null)).toBe('with Pat Partner');
+  });
+
+  it('names the club for each arrangement when several clubs are in view', () => {
+    const slices = [
+      club('a', { entries: [entry({})] }),
+      club('b', { entries: [entry({ status: 'looking_for_partner', partner: null })] }),
+    ];
+    expect(describeDayArrangements(cellOn(slices), shortName)).toBe('Orewa: with Pat Partner; Test: Looking for a partner');
+  });
+
+  it('mentions only the clubs where something is arranged', () => {
+    const slices = [club('a'), club('b', { entries: [entry({ partner: { kind: 'visitor', visitorId: 'v', displayName: 'Vic' } })] })];
+    expect(describeDayArrangements(cellOn(slices), shortName)).toBe('Test: with Vic (visitor)');
+  });
+
+  it('is empty for a day with nothing arranged, and ignores unavailable and cancelled entries', () => {
+    expect(describeDayArrangements(cellOn([club('a')]), null)).toBe('');
+    for (const status of ['unavailable', 'cancelled'] as const) {
+      expect(describeDayArrangements(cellOn([club('a', { entries: [entry({ status, partner: null })] })]), null)).toBe('');
+    }
+  });
+
+  it('tells two sessions at one club apart by title', () => {
+    const slice: ClubSlice = {
+      ...club('a'),
+      sessions: [session({ id: 'afternoon', title: 'Afternoon Pairs' }), session({ id: 'evening', title: 'Evening Pairs' })],
+      entries: [
+        entry({ id: 'e1', sessionId: 'afternoon' }),
+        entry({ id: 'e2', sessionId: 'evening', partner: { kind: 'member', memberId: 'q', displayName: 'Quinn' } }),
+      ],
+    };
+    expect(describeDayArrangements(cellOn([slice]), null)).toBe('Afternoon Pairs: with Pat Partner; Evening Pairs: with Quinn');
   });
 });

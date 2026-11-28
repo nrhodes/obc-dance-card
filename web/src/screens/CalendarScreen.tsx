@@ -30,6 +30,7 @@ import {
   mergeAgenda,
   mergeMonthGrid,
   mergeYearOverview,
+  describeDayArrangements,
   type MergedDayCell,
   type MergedSeriesKeyEntry,
 } from '../lib/merged';
@@ -237,6 +238,7 @@ export function CalendarScreen() {
   const { weeks: monthWeeks, seriesKey: monthSeriesKey } = mergeMonthGrid(clubs, viewYear, viewMonth, today, clashes);
   const yearOverview = mergeYearOverview(clubs, yearViewYear, today, clashes);
   // "Set availability…" is one club's action (a club-scoped callable): the current club's.
+  const clubShortName = multi ? (clubId: string) => labelOf(clubId).shortName : null;
   const availabilityLabel = multi ? `Set availability at ${labelOf(currentClubId).shortName}…` : 'Set availability…';
 
   return (
@@ -350,7 +352,7 @@ export function CalendarScreen() {
             {monthWeeks.map((week, i) => (
               <div className="month-grid-week" key={i}>
                 {week.map((cell, j) => (
-                  <DayCell key={cell?.date ?? `blank-${i}-${j}`} cell={cell} today={today} onSelect={handleDayCellClick} />
+                  <DayCell key={cell?.date ?? `blank-${i}-${j}`} cell={cell} today={today} onSelect={handleDayCellClick} clubShortName={clubShortName} />
                 ))}
               </div>
             ))}
@@ -395,7 +397,7 @@ export function CalendarScreen() {
                   {m.weeks.map((week, i) => (
                     <div className="month-grid-week" key={i}>
                       {week.map((cell, j) => (
-                        <DayCell key={cell?.date ?? `blank-${i}-${j}`} cell={cell} today={today} onSelect={handleDayCellClick} compact />
+                        <DayCell key={cell?.date ?? `blank-${i}-${j}`} cell={cell} today={today} onSelect={handleDayCellClick} compact clubShortName={clubShortName} />
                       ))}
                     </div>
                   ))}
@@ -426,11 +428,14 @@ function DayCell({
   today,
   onSelect,
   compact,
+  clubShortName,
 }: {
   cell: MergedDayCell | null;
   today: IsoDate;
   onSelect: (cell: MergedDayCell) => void;
   compact?: boolean;
+  /** Set when more than one club is in view: names a club in the cell's label. */
+  clubShortName: ((clubId: string) => string) | null;
 }) {
   // Blank cells must carry the same size classes as real ones — a 48px blank
   // next to 22px compact cells makes the year grid's rows ragged.
@@ -445,7 +450,11 @@ function DayCell({
   // Month key (below the grid) is the sighted-user decode ring in Month
   // view, but Year view has no key, so the label/tooltip carry it there.
   const clashSuffix = cell.clash ? ' — booked at two clubs at once' : '';
-  const label = `${formatDateNZ(cell.date)}${isToday ? ' (today)' : ''} — ${meta.label}${clashSuffix}${seriesSuffix}`;
+  // Who the member is playing with that day — and at which club, when more
+  // than one is in view — so hovering a booked day answers "booked with whom?".
+  const arrangements = describeDayArrangements(cell, clubShortName);
+  const arrangementSuffix = arrangements ? ` — ${arrangements}` : '';
+  const label = `${formatDateNZ(cell.date)}${isToday ? ' (today)' : ''} — ${meta.label}${clashSuffix}${seriesSuffix}${arrangementSuffix}`;
   const fusionClasses = fusionClassName(cell.seriesRun);
   return (
     <button

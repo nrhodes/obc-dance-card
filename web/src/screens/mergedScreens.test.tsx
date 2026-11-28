@@ -276,6 +276,31 @@ describe('Calendar across clubs', () => {
   });
 });
 
+describe('hovering a day in the Month view', () => {
+  it('says who with and at which club when several clubs are in view', async () => {
+    currentEntries = [entry({ id: 'orewa-entry' })];
+    renderAt('/calendar', {
+      other: testClubData([entry({ id: 'test-entry', status: 'looking_for_partner', partner: null })]),
+    });
+    await userEvent.setup().click(screen.getByRole('tab', { name: 'Month' }));
+    const cell = screen.getByRole('button', { name: /12 Jan/ });
+    expect(cell.getAttribute('title')).toMatch(/Booked.*— Orewa: with Pat Partner; Test: Looking for a partner$/);
+    expect(cell.getAttribute('aria-label')).toBe(cell.getAttribute('title'));
+  });
+
+  it('says who with, and names no club, for a one-club member', async () => {
+    currentEntries = [entry({ id: 'orewa-entry' })];
+    renderAt('/calendar', {
+      clubs: clubsState({ clubs: [{ id: 'orewa', name: 'Orewa Bridge Club', shortName: 'Orewa' }], shownClubIds: ['orewa'] }),
+      other: null,
+    });
+    await userEvent.setup().click(screen.getByRole('tab', { name: 'Month' }));
+    const title = screen.getByRole('button', { name: /12 Jan/ }).getAttribute('title')!;
+    expect(title).toMatch(/Booked.*— with Pat Partner$/);
+    expect(title).not.toMatch(/Orewa:/);
+  });
+});
+
 describe('/c/:clubId/session/…', () => {
   it('switches to the club first when it is not the current one', () => {
     renderAt('/c/testclub/session/2099/abc');

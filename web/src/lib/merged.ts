@@ -9,7 +9,7 @@
  * are then laid side by side, each item carrying its `clubId`.
  */
 import { WEEKDAYS, type ClubId, type Entry, type IsoDate, type Series, type Session, type Team, type Weekday, type WeekdayProgramme } from '@obc/shared';
-import { buildPastRows, groupCardEntries, type CardRow } from './card';
+import { buildPastRows, describeCardStatus, groupCardEntries, type CardRow } from './card';
 import {
   buildAgenda,
   buildMonthGrid,
@@ -230,18 +230,43 @@ export function combineDayStatus(statuses: readonly DayStatus[]): DayStatus {
   return best;
 }
 
+export interface MergedDaySession {
+  clubId: ClubId;
+  session: Session;
+  /**
+   * What the person has arranged for this session, in the words My card
+   * uses ("with Pat Partner", "Looking for a partner", a team's name) —
+   * absent when they have no arrangement (open, unavailable, cancelled).
+   */
+  arrangement?: string;
+}
+
 export interface MergedDayCell extends MonthDayCell {
   /** `sessions`, each with the club it is at (same order). */
-  clubSessions: Array<{ clubId: ClubId; session: Session }>;
+  clubSessions: MergedDaySession[];
   /** Booked at two clubs at overlapping times on this day. */
   clash: boolean;
 }
 
 export type MergedWeek = Array<MergedDayCell | null>;
 
-function mergeCells(cells: Array<{ clubId: ClubId; cell: MonthDayCell }>, clashes: Clashes): MergedDayCell {
+/** The person's arrangement for one session at one club, if they have one worth naming. */
+function arrangementFor(slice: ClubSlice, session: Session): string | undefined {
+  const entry = slice.entries.find((e) => e.sessionId === session.id && e.status !== 'cancelled');
+  if (!entry) return undefined;
+  const seeking = entry.status === 'looking_for_partner' || entry.status === 'available';
+  if (!isBookedEntry(entry) && !seeking) return undefined;
+  return describeCardStatus(entry, [...slice.teams]);
+}
+
+function mergeCells(cells: Array<{ slice: ClubSlice; cell: MonthDayCell }>, clashes: Clashes): MergedDayCell {
   const first = cells[0]!.cell;
-  const clubSessions = cells.flatMap(({ clubId, cell }) => cell.sessions.map((session) => ({ clubId, session })));
+  const clubSessions = cells.flatMap(({ slice, cell }) =>
+    cell.sessions.map((session): MergedDaySession => {
+      const arrangement = arrangementFor(slice, session);
+      return { clubId: slice.clubId, session, ...(arrangement ? { arrangement } : {}) };
+    }),
+  );
   return {
     date: first.date,
     dayOfMonth: first.dayOfMonth,
@@ -255,13 +280,13 @@ function mergeCells(cells: Array<{ clubId: ClubId; cell: MonthDayCell }>, clashe
   };
 }
 
-function mergeWeeks(perClub: Array<{ clubId: ClubId; weeks: Array<Array<MonthDayCell | null>> }>, clashes: Clashes): MergedWeek[] {
+function mergeWeeks(perClub: Array<{ slice: ClubSlice; weeks: Array<Array<MonthDayCell | null>> }>, clashes: Clashes): MergedWeek[] {
   const shape = perClub[0]?.weeks ?? [];
   return shape.map((week, i) =>
     week.map((cell, j) => {
       if (!cell) return null;
       return mergeCells(
-        perClub.map(({ clubId, weeks }) => ({ clubId, cell: weeks[i]![j]! })),
+        perClub.map(({ slice, weeks }) => ({ slice, cell: weeks[i]![j]! })),
         clashes,
       );
     }),
@@ -286,12 +311,13 @@ export function mergeMonthGrid(
   clashes: Clashes,
 ): MergedMonthGrid {
   const grids = slices.map((slice) => ({
+    slice,
     clubId: slice.clubId,
     grid: buildMonthGrid(year, month, slice.sessions, slice.entries, slice.series, today),
   }));
   return {
     weeks: mergeWeeks(
-      grids.map((g) => ({ clubId: g.clubId, weeks: g.grid.weeks })),
+      grids.map((g) => ({ slice: g.slice, weeks: g.grid.weeks })),
       clashes,
     ),
     seriesKey: grids
@@ -308,14 +334,42 @@ export interface MergedYearMonth {
 /** The Year view across clubs. */
 export function mergeYearOverview(slices: readonly ClubSlice[], year: number, today: IsoDate, clashes: Clashes): MergedYearMonth[] {
   const perClub = slices.map((slice) => ({
-    clubId: slice.clubId,
+    slice,
     months: buildYearOverview(year, slice.sessions, slice.entries, slice.series, today),
   }));
   return Array.from({ length: 12 }, (_, i) => ({
     month: i + 1,
     weeks: mergeWeeks(
-      perClub.map((p) => ({ clubId: p.clubId, weeks: p.months[i]!.weeks })),
+      perClub.map((p) => ({ slice: p.slice, weeks: p.months[i]!.weeks })),
       clashes,
     ),
   }));
+}
+
+/**
+ * What the person has arranged on a day, for a Month/Year cell's hover text
+ * and accessible name: who they are playing with (or that they are looking),
+ * and — when more than one club is in view — at which club. Empty when they
+ * have arranged nothing that day.
+ *
+ * One arrangement reads "with Pat Partner"; with clubs in view,
+ * "Orewa: with Pat Partner"; several are joined with "; ". A second session
+ * at the same club is told apart by its title.
+ */
+export function describeDayArrangements(
+  cell: MergedDayCell,
+  clubShortName: ((clubId: ClubId) => string) | null,
+): string {
+  const arranged = cell.clubSessions.filter((s) => s.arrangement);
+  const perClub = new Map<ClubId, number>();
+  for (const s of arranged) perClub.set(s.clubId, (perClub.get(s.clubId) ?? 0) + 1);
+  return arranged
+    .map((s) => {
+      const sameClubTwice = (perClub.get(s.clubId) ?? 0) > 1;
+      const where = [clubShortName ? clubShortName(s.clubId) : null, sameClubTwice ? s.session.title : null]
+        .filter(Boolean)
+        .join(', ');
+      return where ? `${where}: ${s.arrangement}` : s.arrangement!;
+    })
+    .join('; ');
 }
