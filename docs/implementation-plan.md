@@ -2074,8 +2074,20 @@ header switcher alone, with every screen scoped to the chosen club.
 - **Em dashes** in everything a person reads (web, notifications, emails, the
   calendar feed, iOS) are written without spaces around them (Neil, 2026-11-29):
   "Booked—with Pat Partner", not "Booked — with Pat Partner".
-- **Not built yet:** merged Invites; the other `/c/{clubId}/…` routes; the same
-  for iOS; Profile showing each membership.
+- **Invites** (built 2026-11-29) lists incoming, sent and recently resolved
+  invites from every club the person belongs to, newest first, and the count on
+  its menu item covers them all. **"Clubs shown" does not apply** (Neil,
+  2026-11-29): an invitation from a club someone rarely plays at is the one
+  they would otherwise miss. Someone in several clubs sees the club's badge on
+  each row; a one-club person sees no change. Accept, decline and withdraw are
+  sent to the invite's own club without switching. Another club's rows are
+  described from that club's own names, programme and teams, read only while
+  the Invites screen is open and only for clubs that have an invite to show.
+  A session page still looks only at its own club's invites. While an admin is
+  acting on behalf of a member, only the current club is read. No server or
+  rules change.
+- **Not built yet:** the other `/c/{clubId}/…` routes; the same for iOS;
+  Profile showing each membership.
 
 **Stage 5 — tidy-up.** Convert the review cohort into a demo club and delete
 `cohort`, its rules disjuncts and its per-callable checks (B14.2).

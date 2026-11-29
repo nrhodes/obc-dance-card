@@ -15,6 +15,7 @@ let memberFixture: Member | null = null;
 let actingAsFixture: { memberId: string; name: string } | null = null;
 let toastFixture: string | null = null;
 let needsRefreshFixture = false;
+let invitesEverywhere: unknown[] = [];
 const stopActingAsMock = vi.fn();
 const signOutMock = vi.fn();
 const dismissToastMock = vi.fn();
@@ -25,7 +26,7 @@ vi.mock('../auth/useAuth', () => ({
 }));
 
 vi.mock('../invites/useInvites', () => ({
-  useInvites: () => ({ incoming: [] }),
+  useInvites: () => ({ incoming: [], all: { incoming: invitesEverywhere, outgoing: [], resolved: [] } }),
 }));
 
 vi.mock('../notifications/useNotifications', () => ({
@@ -223,6 +224,17 @@ describe('AppShell', () => {
     expect(switcher.value).toBe('testclub');
     await user.selectOptions(switcher, 'orewa');
     expect(selectClub).toHaveBeenCalledWith('orewa');
+  });
+
+  it('counts pending invites from every club on the Invites link, not only the current club’s', () => {
+    memberFixture = member({});
+    invitesEverywhere = [{ clubId: 'orewa' }, { clubId: 'testclub' }];
+    try {
+      renderShell();
+      expect(screen.getByRole('link', { name: /Invites/ }).textContent).toContain('2');
+    } finally {
+      invitesEverywhere = [];
+    }
   });
 
   it('offers the Platform area under "More" only to a platform administrator', async () => {

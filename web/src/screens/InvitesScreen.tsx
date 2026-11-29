@@ -3,10 +3,21 @@
  * pending invites (Accept/Decline), outgoing pending invites (Withdraw), and
  * the last 10 resolved invites, read-only. Every mutation goes through
  * `respondToInvite` / `cancelInvite` (plan §3: no client Firestore writes).
+ *
+ * For someone in several clubs the lists cover all of them (plan §21
+ * B14.6), whatever "Clubs shown" says; each row then carries its club's
+ * badge and is described from that club's own names, programme and teams,
+ * and each action is sent to that club. A one-club person sees no change.
  */
-import { useState } from 'react';
-import type { Invite, Session } from '@obc/shared';
+import { useCallback, useMemo, useState } from 'react';
+import type { ClubId, Invite, Session } from '@obc/shared';
 import { useInvites } from '../invites/useInvites';
+import type { ClubInvite } from '../invites/InvitesContext';
+import { InviteClubLookup } from '../invites/InviteClubLookup';
+import { PENDING_LOOKUP, type InviteLookup } from '../invites/inviteLookup';
+import { useEffectiveMember } from '../admin/useEffectiveMember';
+import { useClub, useClubs } from '../club/useClub';
+import { ClubBadge } from '../components/ClubBadge';
 import { useMembersDirectory } from '../members/useMembersDirectory';
 import { useProgramme } from '../programme/useProgramme';
 import { useTeams } from '../teams/useTeams';
@@ -51,33 +62,63 @@ function inviteYear(invite: Invite, sessions: Session[]): number | null {
 }
 
 /** "Team invite from <captain> — <team name> (<series>)" / "<name> wants you to be captain of <team>" (plan §12A.3). */
-function inviteHeadline(
-  invite: Invite,
-  nameOf: (memberId: string) => string,
-  teamName: (teamId: string) => string,
-  seriesName: (seriesId: string | null, year: number | null) => string | null,
-  sessions: Session[],
-): string {
+function inviteHeadline(invite: Invite, look: InviteLookup): string {
+  const { nameOf, sessions } = look;
   if (invite.scope === 'team') {
-    const team = invite.teamId ? teamName(invite.teamId) : 'a team';
+    const team = (invite.teamId ? look.teamName(invite.teamId) : undefined) ?? 'a team';
     if (invite.kind === 'captaincy') {
       return `${nameOf(invite.fromMemberId)} wants you to be captain of ${team}`;
     }
-    const sName = seriesName(invite.seriesId, inviteYear(invite, sessions));
+    const year = inviteYear(invite, sessions);
+    const sName = invite.seriesId
+      ? (look.series.find((s) => s.id === invite.seriesId && (year == null || s.year === year))
+          ?.name ?? null)
+      : null;
     return `Team invite from ${nameOf(invite.fromMemberId)}—${team}${sName ? ` (${sName})` : ''}`;
   }
   return `${nameOf(invite.fromMemberId)} invited you`;
 }
 
 export function InvitesScreen() {
-  const { incoming, outgoing, resolved, loading, error: subError } = useInvites();
+  const { all, loading, error: subError } = useInvites();
+  const { incoming, outgoing, resolved } = all;
   const { nameOf } = useMembersDirectory();
   const { sessions, series } = useProgramme();
   const { teamById } = useTeams();
+  const currentClubId = useClub().clubId;
+  const { clubs: myClubs } = useClubs();
+  const { effectiveMemberId: uid } = useEffectiveMember();
 
-  const teamName = (teamId: string) => teamById(teamId)?.name ?? 'a team';
-  const seriesName = (seriesId: string | null, year: number | null) =>
-    seriesId ? (series.find((s) => s.id === seriesId && (year == null || s.year === year))?.name ?? null) : null;
+  // The current club is described from what the app already holds; any
+  // other club with an invite here gets its own lookup, read on demand.
+  const currentLookup = useMemo<InviteLookup>(
+    () => ({ nameOf, sessions, series, teamName: (teamId) => teamById(teamId)?.name }),
+    [nameOf, sessions, series, teamById],
+  );
+  const otherClubIds = useMemo(
+    () =>
+      [...new Set([...incoming, ...outgoing, ...resolved].map((i) => i.clubId))].filter(
+        (id) => id !== currentClubId,
+      ),
+    [incoming, outgoing, resolved, currentClubId],
+  );
+  const [lookups, setLookups] = useState<ReadonlyMap<ClubId, InviteLookup>>(new Map());
+  const handleLookup = useCallback((clubId: ClubId, lookup: InviteLookup) => {
+    setLookups((prev) => new Map(prev).set(clubId, lookup));
+  }, []);
+  const lookupFor = (clubId: ClubId): InviteLookup =>
+    clubId === currentClubId ? currentLookup : (lookups.get(clubId) ?? PENDING_LOOKUP);
+
+  // Someone in several clubs sees which club each invite is from.
+  const badgeFor = (clubId: ClubId) => {
+    if (myClubs.length < 2) return null;
+    const club = myClubs.find((c) => c.id === clubId);
+    return club ? <ClubBadge club={club} /> : null;
+  };
+  const keyOf = (item: ClubInvite) => `${item.clubId}/${item.invite.id}`;
+  /** `clubId` is sent only for another club's invite; the current club is the callable's default. */
+  const inClub = (item: ClubInvite) =>
+    item.clubId === currentClubId ? {} : { clubId: item.clubId };
 
   const [busyId, setBusyId] = useState<string | null>(null);
   const [errorById, setErrorById] = useState<Record<string, string>>({});
@@ -92,43 +133,51 @@ export function InvitesScreen() {
     });
   }
 
-  async function handleAccept(invite: Invite) {
-    setBusyId(invite.id);
-    setError(invite.id, null);
+  async function handleAccept(item: ClubInvite) {
+    const { invite } = item;
+    const key = keyOf(item);
+    setBusyId(key);
+    setError(key, null);
     setNotice(null);
     try {
-      const result = await respondToInvite({ inviteId: invite.id, accept: true });
+      const result = await respondToInvite({ inviteId: invite.id, accept: true, ...inClub(item) });
       if (result.repeatPartnerWarning) {
-        setNotice(`You've already played with ${nameOf(invite.fromMemberId)} in this individual series.`);
+        setNotice(
+          `You've already played with ${lookupFor(item.clubId).nameOf(invite.fromMemberId)} in this individual series.`,
+        );
       }
     } catch (err) {
-      setError(invite.id, mapActionError(err as AppError));
+      setError(key, mapActionError(err as AppError));
     } finally {
       setBusyId(null);
     }
   }
 
-  async function handleDecline(invite: Invite) {
-    setBusyId(invite.id);
-    setError(invite.id, null);
+  async function handleDecline(item: ClubInvite) {
+    const { invite } = item;
+    const key = keyOf(item);
+    setBusyId(key);
+    setError(key, null);
     setNotice(null);
     try {
-      await respondToInvite({ inviteId: invite.id, accept: false });
+      await respondToInvite({ inviteId: invite.id, accept: false, ...inClub(item) });
     } catch (err) {
-      setError(invite.id, mapActionError(err as AppError));
+      setError(key, mapActionError(err as AppError));
     } finally {
       setBusyId(null);
     }
   }
 
-  async function handleWithdraw(invite: Invite) {
-    setBusyId(invite.id);
-    setError(invite.id, null);
+  async function handleWithdraw(item: ClubInvite) {
+    const { invite } = item;
+    const key = keyOf(item);
+    setBusyId(key);
+    setError(key, null);
     setNotice(null);
     try {
-      await cancelInvite({ inviteId: invite.id });
+      await cancelInvite({ inviteId: invite.id, ...inClub(item) });
     } catch (err) {
-      setError(invite.id, mapActionError(err as AppError));
+      setError(key, mapActionError(err as AppError));
     } finally {
       setBusyId(null);
     }
@@ -136,6 +185,10 @@ export function InvitesScreen() {
 
   return (
     <div className="stack">
+      {uid &&
+        otherClubIds.map((id) => (
+          <InviteClubLookup key={id} clubId={id} uid={uid} onLookup={handleLookup} />
+        ))}
       <div className="card">
         <h1>Invites</h1>
       </div>
@@ -153,69 +206,85 @@ export function InvitesScreen() {
         {loading && <p>Loading…</p>}
         {!loading && incoming.length === 0 && <p className="muted">No invites waiting for you.</p>}
         {!loading &&
-          incoming.map((invite) => (
-            <div key={invite.id} className="card">
-              <p>
-                <strong>{inviteHeadline(invite, nameOf, teamName, seriesName, sessions)}</strong>
-                {invite.scope !== 'team' && <>&mdash;{scopeLabel(invite)}</>}
-              </p>
-              {invite.sessionIds.length > 0 && <p className="muted">{datesLabel(invite, sessions)}</p>}
-              {invite.message && <p>&ldquo;{invite.message}&rdquo;</p>}
-              <p className="muted">Expires {formatDateTimeNZ(invite.expiresAt)}</p>
-              {errorById[invite.id] && (
-                <div className="alert alert-error" role="alert">
-                  {errorById[invite.id]}
+          incoming.map((item) => {
+            const { invite } = item;
+            const key = keyOf(item);
+            const look = lookupFor(item.clubId);
+            return (
+              <div key={key} className="card">
+                <p>
+                  <strong>{inviteHeadline(invite, look)}</strong>
+                  {invite.scope !== 'team' && <>&mdash;{scopeLabel(invite)}</>}{' '}
+                  {badgeFor(item.clubId)}
+                </p>
+                {invite.sessionIds.length > 0 && (
+                  <p className="muted">{datesLabel(invite, look.sessions)}</p>
+                )}
+                {invite.message && <p>&ldquo;{invite.message}&rdquo;</p>}
+                <p className="muted">Expires {formatDateTimeNZ(invite.expiresAt)}</p>
+                {errorById[key] && (
+                  <div className="alert alert-error" role="alert">
+                    {errorById[key]}
+                  </div>
+                )}
+                <div className="actions-row">
+                  <button
+                    type="button"
+                    className="button button-primary"
+                    disabled={busyId === key}
+                    onClick={() => void handleAccept(item)}
+                  >
+                    Accept
+                  </button>
+                  <button
+                    type="button"
+                    className="button button-secondary"
+                    disabled={busyId === key}
+                    onClick={() => void handleDecline(item)}
+                  >
+                    Decline
+                  </button>
                 </div>
-              )}
-              <div className="actions-row">
-                <button
-                  type="button"
-                  className="button button-primary"
-                  disabled={busyId === invite.id}
-                  onClick={() => void handleAccept(invite)}
-                >
-                  Accept
-                </button>
-                <button
-                  type="button"
-                  className="button button-secondary"
-                  disabled={busyId === invite.id}
-                  onClick={() => void handleDecline(invite)}
-                >
-                  Decline
-                </button>
               </div>
-            </div>
-          ))}
+            );
+          })}
       </div>
 
       <div className="card">
         <h2>Sent</h2>
-        {!loading && outgoing.length === 0 && <p className="muted">You have no pending invites out.</p>}
+        {!loading && outgoing.length === 0 && (
+          <p className="muted">You have no pending invites out.</p>
+        )}
         {!loading &&
-          outgoing.map((invite) => (
-            <div key={invite.id} className="card">
-              <p>
-                Invited <strong>{nameOf(invite.toMemberId)}</strong>&mdash;{scopeLabel(invite)}
-              </p>
-              <p className="muted">{datesLabel(invite, sessions)}</p>
-              {errorById[invite.id] && (
-                <div className="alert alert-error" role="alert">
-                  {errorById[invite.id]}
+          outgoing.map((item) => {
+            const { invite } = item;
+            const key = keyOf(item);
+            const look = lookupFor(item.clubId);
+            return (
+              <div key={key} className="card">
+                <p>
+                  Invited <strong>{look.nameOf(invite.toMemberId)}</strong>&mdash;
+                  {scopeLabel(invite)} {badgeFor(item.clubId)}
+                </p>
+                <p className="muted">{datesLabel(invite, look.sessions)}</p>
+                {errorById[key] && (
+                  <div className="alert alert-error" role="alert">
+                    {errorById[key]}
+                  </div>
+                )}
+                <div className="actions-row">
+                  <button
+                    type="button"
+                    className="button button-secondary"
+                    disabled={busyId === key}
+                    onClick={() => void handleWithdraw(item)}
+                  >
+                    Withdraw
+                  </button>
                 </div>
-              )}
-              <div className="actions-row">
-                <button
-                  type="button"
-                  className="button button-secondary"
-                  disabled={busyId === invite.id}
-                  onClick={() => void handleWithdraw(invite)}
-                >
-                  Withdraw
-                </button>
               </div>
-            </div>
-          ))}
+            );
+          })}
       </div>
 
       <div className="card">
@@ -223,12 +292,17 @@ export function InvitesScreen() {
         {!loading && resolved.length === 0 && <p className="muted">Nothing yet.</p>}
         {!loading && resolved.length > 0 && (
           <ul className="roster-list">
-            {resolved.map((invite) => (
-              <li key={invite.id}>
-                {nameOf(invite.fromMemberId)} &amp; {nameOf(invite.toMemberId)}&mdash;{scopeLabel(invite)}&mdash;{' '}
-                <strong>{invite.status}</strong>
-              </li>
-            ))}
+            {resolved.map((item) => {
+              const { invite } = item;
+              const look = lookupFor(item.clubId);
+              return (
+                <li key={keyOf(item)}>
+                  {look.nameOf(invite.fromMemberId)} &amp; {look.nameOf(invite.toMemberId)}&mdash;
+                  {scopeLabel(invite)}&mdash;
+                  <strong>{invite.status}</strong> {badgeFor(item.clubId)}
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>

@@ -16,6 +16,9 @@ afterEach(() => {
   respondToInviteMock.mockReset();
   cancelInviteMock.mockReset();
   teamsFixture = [];
+  clubOfInvite = {};
+  myClubsFixture = [];
+  lookedUpClubs.length = 0;
 });
 
 let invitesFixture: { incoming: Invite[]; outgoing: Invite[]; resolved: Invite[]; loading: boolean } = {
@@ -25,9 +28,52 @@ let invitesFixture: { incoming: Invite[]; outgoing: Invite[]; resolved: Invite[]
   loading: false,
 };
 
+/** Which club each fixture invite belongs to; the default club unless a test says otherwise. */
+let clubOfInvite: Record<string, string> = {};
+const tag = (list: Invite[]) => list.map((invite) => ({ clubId: clubOfInvite[invite.id] ?? 'orewa', invite }));
+
 vi.mock('../invites/useInvites', () => ({
-  useInvites: () => invitesFixture,
+  useInvites: () => ({
+    ...invitesFixture,
+    all: {
+      incoming: tag(invitesFixture.incoming),
+      outgoing: tag(invitesFixture.outgoing),
+      resolved: tag(invitesFixture.resolved),
+    },
+  }),
 }));
+
+vi.mock('../admin/useEffectiveMember', () => ({
+  useEffectiveMember: () => ({ effectiveMemberId: 'member-a', onBehalfOfMemberId: undefined, actingAsName: null }),
+}));
+
+let myClubsFixture: Array<{ id: string; name: string; shortName: string }> = [];
+
+vi.mock('../club/useClub', () => ({
+  useClub: () => ({ clubId: 'orewa' }),
+  useClubs: () => ({ clubs: myClubsFixture, currentClubId: 'orewa', shownClubIds: ['orewa'] }),
+}));
+
+/** Stands in for the other club's names, programme and teams, and records which clubs were asked for. */
+const lookedUpClubs: string[] = [];
+
+vi.mock('../invites/InviteClubLookup', async () => {
+  const { useEffect } = await import('react');
+  return {
+    InviteClubLookup: ({ clubId, onLookup }: { clubId: string; onLookup: (clubId: string, lookup: unknown) => void }) => {
+      useEffect(() => {
+        lookedUpClubs.push(clubId);
+        onLookup(clubId, {
+          nameOf: (id: string) => ({ 'member-a': 'Jane Doe', 'member-t': 'Tessa Test' })[id] ?? id,
+          sessions: [{ id: 's1', date: '2027-03-03', weekday: 'wednesday' }],
+          series: [],
+          teamName: () => undefined,
+        });
+      }, [clubId, onLookup]);
+      return null;
+    },
+  };
+});
 
 vi.mock('../members/useMembersDirectory', () => ({
   useMembersDirectory: () => ({
@@ -224,5 +270,61 @@ describe('InvitesScreen', () => {
     render(<InvitesScreen />);
     expect(screen.getByText(/accepted/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Accept' })).toBeNull();
+  });
+
+  describe('for someone in several clubs (plan §21 B14.6)', () => {
+    const twoClubs = [
+      { id: 'orewa', name: 'Orewa Bridge Club', shortName: 'Orewa' },
+      { id: 'testclub', name: 'TestClub', shortName: 'Test' },
+    ];
+
+    it('a one-club person sees no club badge and nothing is read from another club', () => {
+      myClubsFixture = [twoClubs[0]!];
+      invitesFixture = { incoming: [invite({})], outgoing: [], resolved: [], loading: false };
+      const { container } = render(<InvitesScreen />);
+      expect(container.querySelector('.club-badge')).toBeNull();
+      expect(lookedUpClubs).toEqual([]);
+    });
+
+    it('lists another club’s invite with that club’s badge, names and dates', async () => {
+      myClubsFixture = twoClubs;
+      clubOfInvite = { 'invite-t': 'testclub' };
+      invitesFixture = {
+        incoming: [invite({}), invite({ id: 'invite-t', fromMemberId: 'member-t' })],
+        outgoing: [],
+        resolved: [],
+        loading: false,
+      };
+      const { container } = render(<InvitesScreen />);
+
+      // The other club's row is described from that club's own directory and programme.
+      expect(await screen.findByText('Tessa Test invited you')).toBeTruthy();
+      expect(screen.getByText('John Smith invited you')).toBeTruthy();
+      expect(screen.getByText(/3 Mar/)).toBeTruthy();
+      expect([...container.querySelectorAll('.club-badge')].map((b) => b.textContent)).toEqual(['at Orewa', 'at Test']);
+      expect(lookedUpClubs).toEqual(['testclub']);
+    });
+
+    it('sends accept, decline and withdraw to the invite’s own club', async () => {
+      myClubsFixture = twoClubs;
+      clubOfInvite = { 'invite-t': 'testclub', 'invite-out': 'testclub' };
+      respondToInviteMock.mockResolvedValue({ invite: invite({}), entries: [] });
+      cancelInviteMock.mockResolvedValue({ invite: invite({}) });
+      invitesFixture = {
+        incoming: [invite({ id: 'invite-t', fromMemberId: 'member-t' })],
+        outgoing: [invite({ id: 'invite-out', fromMemberId: 'member-a', toMemberId: 'member-t' })],
+        resolved: [],
+        loading: false,
+      };
+      const user = userEvent.setup();
+      render(<InvitesScreen />);
+
+      await user.click(screen.getByRole('button', { name: 'Accept' }));
+      expect(respondToInviteMock).toHaveBeenLastCalledWith({ inviteId: 'invite-t', accept: true, clubId: 'testclub' });
+      await user.click(screen.getByRole('button', { name: 'Decline' }));
+      expect(respondToInviteMock).toHaveBeenLastCalledWith({ inviteId: 'invite-t', accept: false, clubId: 'testclub' });
+      await user.click(screen.getByRole('button', { name: 'Withdraw' }));
+      expect(cancelInviteMock).toHaveBeenLastCalledWith({ inviteId: 'invite-out', clubId: 'testclub' });
+    });
   });
 });
