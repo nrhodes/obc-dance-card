@@ -224,13 +224,6 @@ jobs:
           echo "SIMULATOR_UDID=$UDID" >> "$GITHUB_ENV"
           xcrun simctl list devices available | grep "$UDID"
 
-      # Booting a simulator on a hosted macOS runner takes minutes, and used
-      # to happen inside the Test step. `simctl boot` returns at once and the
-      # boot carries on in the background, so it overlaps the build below;
-      # "Wait for the simulator" then only waits for whatever is left.
-      - name: Boot the simulator (background)
-        run: xcrun simctl boot "$SIMULATOR_UDID" || true
-
       # The emulator-backed tests (EmulatorSignInTests) skip themselves when
       # nothing is listening, so the steps below are the *only* difference
       # between a normal PR run and an on-demand one. Same posture as
@@ -297,10 +290,14 @@ jobs:
           GCLOUD_PROJECT: demo-obc
         run: npm run seed
 
-      # A step of its own so the log shows how long the boot took, separately
-      # from the tests.
-      - name: Wait for the simulator
-        run: xcrun simctl bootstatus "$SIMULATOR_UDID" -b
+      # Booted in a step of its own so the log shows how long the boot takes,
+      # separately from the tests. Deliberately AFTER the build, not alongside
+      # it: booting in the background during the build was tried (PR #156)
+      # and xcodebuild then sat silent for ten minutes before starting.
+      - name: Boot the simulator
+        run: |
+          xcrun simctl boot "$SIMULATOR_UDID" || true
+          xcrun simctl bootstatus "$SIMULATOR_UDID" -b
 
       # Parallel testing is off: by default xcodebuild clones the simulator
       # and boots each clone to spread tests across them, which costs far
