@@ -21,7 +21,7 @@ export interface MemberCsvRow {
 
 /** weekdays.csv */
 export interface WeekdayCsvRow {
-  /** monday | tuesday | wednesday | thursday | friday */
+  /** monday … sunday */
   weekday: string;
   label: string;
   startTime: string;

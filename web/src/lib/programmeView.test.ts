@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Series, Session } from '@obc/shared';
 import { WEEKDAYS } from '@obc/shared';
-import { buildWeekdayTimeline, defaultProgrammeWeekday, weekdaysWithData } from './programmeView';
+import { buildWeekdayTimeline, defaultProgrammeWeekday, offeredWeekdays, weekdaysWithData } from './programmeView';
 
 type Tagged<T> = T & { year: number };
 
@@ -133,7 +133,18 @@ describe('defaultProgrammeWeekday', () => {
     expect(defaultProgrammeWeekday(new Date('2027-01-11T00:00:00Z'))).toBe('monday');
   });
 
-  it('falls back to Monday on a weekend (NZ)', () => {
-    expect(defaultProgrammeWeekday(new Date('2027-01-16T00:00:00Z'))).toBe('monday');
+  it('returns the weekend day at a weekend (NZ); the screen falls back if the club does not play then', () => {
+    expect(defaultProgrammeWeekday(new Date('2027-01-16T00:00:00Z'))).toBe('saturday');
+  });
+});
+
+describe('offeredWeekdays', () => {
+  it('offers Monday to Friday to a club that does not play at weekends', () => {
+    expect(offeredWeekdays(['monday', 'thursday'])).toEqual(['monday', 'tuesday', 'wednesday', 'thursday', 'friday']);
+    expect(offeredWeekdays([])).toHaveLength(5);
+  });
+
+  it('adds only the weekend day the club plays on', () => {
+    expect(offeredWeekdays(['sunday', 'monday'])).toEqual(['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'sunday']);
   });
 });

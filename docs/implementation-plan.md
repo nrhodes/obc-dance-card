@@ -2166,6 +2166,27 @@ project: the neutral site plus one site per club that wants its own address.
   needs its own from-domain.
 - **Review cohort → demo club** (recommended) or keep `cohort` alongside clubs.
 
+#### B14.10 Weekends (built 2026-12-01)
+
+The first second club (East Coast Bays) plays on Sunday, which the app could not
+represent: the day list, the date helper and the calendar grid all assumed Monday
+to Friday.
+
+- **Any day of the week is a programme day.** `WEEKDAYS` is Monday to Sunday and
+  `weekdayOfNZ` answers for every date; `importProgramme` accepts `saturday` and
+  `sunday` rows and still refuses a date that does not fall on the day written
+  against it. No data migration: existing documents only ever held Monday to
+  Friday.
+- **A Monday-to-Friday club sees no change.** The Month and Year calendars grow
+  Saturday and Sunday columns only when a session in view falls on one (in the
+  merged calendar, when any club in view has one, so the clubs' grids line up).
+  Day pickers ("Set availability", Broadcast) offer Monday to Friday plus only
+  the weekend days in use.
+- **iOS** has the same rule.
+- **Still one programme per day of the week.** A club with two sessions on the
+  same day (East Coast Bays' Wednesday: in the clubrooms and online) can load
+  only one. Not designed; sessions are identified by day and date throughout.
+
 ### B15. Grass-roots onboarding: a club that starts with one member (captured 2026-11-29, not designed in detail, not scheduled)
 
 **The idea (Neil).** B14 assumes a club arrives through its committee: the committee

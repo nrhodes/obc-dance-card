@@ -74,8 +74,9 @@ enum ProgrammeTimeline {
         return items.sorted { $0.anchorDate < $1.anchorDate }
     }
 
-    /// Today's weekday (NZ) if it's Mon–Fri, else Monday — the programme
-    /// browser's default tab. Mirrors `defaultProgrammeWeekday`.
+    /// Today's weekday (NZ) — the programme browser's first guess at a tab;
+    /// the screen moves to the club's first day if it does not play today.
+    /// Mirrors `defaultProgrammeWeekday`.
     static func defaultWeekday(now: Date = Date()) -> Weekday {
         NZDate.weekday(of: NZDate.today(now)) ?? .monday
     }

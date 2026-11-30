@@ -103,9 +103,9 @@ describe('weekdayOfNZ', () => {
     expect(weekdayOfNZ('2027-01-15')).toBe('friday');
   });
 
-  it('throws for Saturday and Sunday', () => {
-    expect(() => weekdayOfNZ('2027-01-16')).toThrow(/Saturday/);
-    expect(() => weekdayOfNZ('2027-01-17')).toThrow(/Sunday/);
+  it('resolves Saturday and Sunday too: a club may play at weekends', () => {
+    expect(weekdayOfNZ('2027-01-16')).toBe('saturday');
+    expect(weekdayOfNZ('2027-01-17')).toBe('sunday');
   });
 
   it('is unaffected by the April DST fall-back boundary (NZDT -> NZST, 2027-04-04)', () => {
@@ -113,15 +113,15 @@ describe('weekdayOfNZ', () => {
     // not shift depending on which side of the transition instant a naive
     // timezone-based implementation happened to land on.
     expect(weekdayOfNZ('2027-04-02')).toBe('friday');
-    expect(() => weekdayOfNZ('2027-04-03')).toThrow(/Saturday/);
-    expect(() => weekdayOfNZ('2027-04-04')).toThrow(/Sunday/);
+    expect(weekdayOfNZ('2027-04-03')).toBe('saturday');
+    expect(weekdayOfNZ('2027-04-04')).toBe('sunday');
     expect(weekdayOfNZ('2027-04-05')).toBe('monday');
   });
 
   it('is unaffected by the September DST spring-forward boundary (NZST -> NZDT, 2027-09-26)', () => {
     expect(weekdayOfNZ('2027-09-24')).toBe('friday');
-    expect(() => weekdayOfNZ('2027-09-25')).toThrow(/Saturday/);
-    expect(() => weekdayOfNZ('2027-09-26')).toThrow(/Sunday/);
+    expect(weekdayOfNZ('2027-09-25')).toBe('saturday');
+    expect(weekdayOfNZ('2027-09-26')).toBe('sunday');
     expect(weekdayOfNZ('2027-09-27')).toBe('monday');
   });
 });

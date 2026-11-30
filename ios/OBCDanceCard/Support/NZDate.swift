@@ -67,10 +67,9 @@ enum NZDate {
         return (year, month, day)
     }
 
-    /// The `Weekday` a programme date falls on. Mirrors `weekdayOfNZ()`,
-    /// including its refusal to accept a weekend: the club only runs
-    /// Monday–Friday, so a Saturday/Sunday date is a transcription error.
-    /// Returns nil rather than throwing (the callers here are display code).
+    /// The `Weekday` a programme date falls on; any day of the week is a
+    /// valid answer (a club may play at weekends). Mirrors `weekdayOfNZ()`.
+    /// Returns nil only for a malformed date.
     static func weekday(of date: String) -> Weekday? {
         guard let c = components(of: date) else { return nil }
         var dc = DateComponents()
@@ -85,6 +84,8 @@ enum NZDate {
         case 4: return .wednesday
         case 5: return .thursday
         case 6: return .friday
+        case 7: return .saturday
+        case 1: return .sunday
         default: return nil
         }
     }

@@ -19,9 +19,9 @@
 //  - `open`         a bookable session the member has no active relationship
 //                   with — the state the month/year views exist to surface.
 //
-//  All date math goes through `NZDate`. `NZDate.weekday(of:)` returns nil for
-//  Saturday/Sunday (the club only runs Monday–Friday); the grids skip those
-//  days entirely, and the agenda only ever looks at dates sessions exist on.
+//  All date math goes through `NZDate`. A club may play at weekends: the
+//  grids grow Saturday and Sunday columns only when a session falls on one
+//  (`showsWeekend`), so a Monday-to-Friday club's grid stays five columns.
 //
 //  `Session` already denormalises `title`/`format`, so nothing here needs a
 //  series lookup — which would also risk the cross-year `seriesId` collision
@@ -210,13 +210,19 @@ enum Overview {
         var seriesKey: [MonthSeriesKeyEntry]
     }
 
-    /// One calendar week, Monday…Friday; nil for a slot outside the month
-    /// (padding only — there is never a weekend column).
+    /// One calendar week, Monday first: five slots (Monday…Friday) or, when
+    /// the weekend is shown, seven. nil is a slot outside the month (padding).
     typealias MonthWeek = [MonthDayCell?]
 
     private static let weekdayColumn: [Weekday: Int] = [
-        .monday: 0, .tuesday: 1, .wednesday: 2, .thursday: 3, .friday: 4,
+        .monday: 0, .tuesday: 1, .wednesday: 2, .thursday: 3, .friday: 4, .saturday: 5, .sunday: 6,
     ]
+
+    /// Whether a calendar needs Saturday and Sunday columns: only when some
+    /// session falls on one. Mirrors `showsWeekend`.
+    static func showsWeekend(_ sessions: [Session]) -> Bool {
+        sessions.contains { $0.weekday.isWeekend }
+    }
 
     private static func daysInMonth(year: Int, month: Int) -> Int {
         var cal = Calendar(identifier: .gregorian)
@@ -231,9 +237,10 @@ enum Overview {
         String(format: "%04d-%02d-%02d", year, month, day)
     }
 
-    /// `year`/`month` (1–12) as Mon–Fri weeks — no weekend columns at all.
+    /// `year`/`month` (1–12) as Monday-first weeks, with weekend columns
+    /// only when `weekend` is true (by default, when a session falls on one).
     /// Leading/trailing slots outside the month are nil, so day 1 lands in
-    /// its true weekday column and the last week is padded to five.
+    /// its true weekday column and the last week is padded to full width.
     /// `sessions`/`series` should be the full multi-year sets the store
     /// holds — run positions depend on every session in the year, so
     /// narrowing to the displayed month first would produce false
@@ -244,20 +251,26 @@ enum Overview {
         sessions: [Session],
         entries: [Entry],
         series: [Series] = [],
-        today: String = NZDate.today()
+        today: String = NZDate.today(),
+        weekend: Bool? = nil
     ) -> MonthGrid {
+        let columns = (weekend ?? showsWeekend(sessions)) ? 7 : 5
+        func column(of date: String) -> Int {
+            NZDate.weekday(of: date).flatMap { weekdayColumn[$0] } ?? 0
+        }
         let runPositions = computeSeriesRunPositions(sessions)
         var cells: [MonthDayCell?] = []
         var keyDatesBySeries: [String: [String]] = [:]
         var keyNameBySeries: [String: String] = [:]
 
-        let firstWeekday = NZDate.weekday(of: isoDate(year: year, month: month, day: 1))
-        let leadingBlanks = firstWeekday.flatMap { weekdayColumn[$0] } ?? 0
+        // A month that starts at the weekend, with no weekend columns, starts in column 0.
+        let firstColumn = column(of: isoDate(year: year, month: month, day: 1))
+        let leadingBlanks = firstColumn < columns ? firstColumn : 0
         cells.append(contentsOf: Array(repeating: nil, count: leadingBlanks))
 
         for day in 1...daysInMonth(year: year, month: month) {
             let date = isoDate(year: year, month: month, day: day)
-            guard NZDate.weekday(of: date) != nil else { continue } // Saturday/Sunday: no cell at all.
+            guard column(of: date) < columns else { continue } // Weekend, and no column for it.
             let daySessions = bookableSessions(on: date, in: sessions)
             let seriesSessions = daySessions.filter { $0.seriesId != nil }
             var seriesNames: [String] = []
@@ -282,9 +295,9 @@ enum Overview {
             ))
         }
 
-        while cells.count % 5 != 0 { cells.append(nil) }
+        while cells.count % columns != 0 { cells.append(nil) }
 
-        let weeks = stride(from: 0, to: cells.count, by: 5).map { Array(cells[$0..<$0 + 5]) }
+        let weeks = stride(from: 0, to: cells.count, by: columns).map { Array(cells[$0..<$0 + columns]) }
         let seriesKey = keyDatesBySeries
             .map { MonthSeriesKeyEntry(seriesId: $0.key, name: keyNameBySeries[$0.key] ?? $0.key, dates: $0.value.sorted()) }
             .sorted { ($0.dates.first ?? "") < ($1.dates.first ?? "") }
@@ -300,11 +313,9 @@ enum Overview {
         var id: Int { month }
     }
 
-    /// A month spans at most 6 distinct Mon–Fri weeks; the year view pads
+    /// A month spans at most 6 distinct weeks; the year view pads
     /// every month to this many rows so the twelve mini-months line up.
     static let yearViewWeekRows = 6
-
-    private static let blankWeek: MonthWeek = [nil, nil, nil, nil, nil]
 
     /// Every month of `year` as `buildMonthGrid` would build it alone,
     /// padded to `yearViewWeekRows` rows (year view only).
@@ -315,8 +326,10 @@ enum Overview {
         series: [Series] = [],
         today: String = NZDate.today()
     ) -> [YearMonthOverview] {
-        (1...12).map { month in
-            var weeks = buildMonthGrid(year: year, month: month, sessions: sessions, entries: entries, series: series, today: today).weeks
+        let weekend = showsWeekend(sessions)
+        let blankWeek: MonthWeek = Array(repeating: nil, count: weekend ? 7 : 5)
+        return (1...12).map { month in
+            var weeks = buildMonthGrid(year: year, month: month, sessions: sessions, entries: entries, series: series, today: today, weekend: weekend).weeks
             while weeks.count < yearViewWeekRows { weeks.append(blankWeek) }
             return YearMonthOverview(month: month, weeks: weeks)
         }

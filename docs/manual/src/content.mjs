@@ -308,7 +308,7 @@ ${phones(['mycard', 'My card, grouped by weekday and series.', 120])}
 <table>
   <tr><th style="width:18%">Tab</th><th>What you see</th></tr>
   <tr><td><strong>List</strong></td><td>The next fortnight of sessions, one line each with its status. ${ui('Show more')} adds another fortnight.</td></tr>
-  <tr><td><strong>Month</strong></td><td>A Monday-to-Friday grid for one month, with ${ui('Prev')} and ${ui('Next')}. Sessions in the same series are joined by a line down the column, and the series are named underneath.</td></tr>
+  <tr><td><strong>Month</strong></td><td>A grid for one month, Monday to Friday (with Saturday and Sunday added for a club that plays at a weekend), with ${ui('Prev')} and ${ui('Next')}. Sessions in the same series are joined by a line down the column, and the series are named underneath.</td></tr>
   <tr><td><strong>Year</strong></td><td>Every month of the chosen year on one page.</td></tr>
 </table>
 <p>Tap a coloured day to open its session. The colours and letters mean:</p>
@@ -789,7 +789,7 @@ ${wide('admin-integrity', 'A clean integrity check.', 110, true)}
 <h3>weekdays.csv</h3>
 <table>
   <tr><th style="width:24%">Column</th><th>Notes</th></tr>
-  <tr><td><code>weekday</code></td><td><code>monday</code> to <code>friday</code>.</td></tr>
+  <tr><td><code>weekday</code></td><td><code>monday</code> to <code>sunday</code>.</td></tr>
   <tr><td><code>label</code></td><td>For example “Monday Afternoon”.</td></tr>
   <tr><td><code>startTime</code>, <code>seatedBy</code></td><td>24-hour <code>HH:MM</code>, for example <code>13:00</code> and <code>12:45</code>.</td></tr>
   <tr><td><code>stewardEmail</code></td><td>Email of an active member, or blank.</td></tr>

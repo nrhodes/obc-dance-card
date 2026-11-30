@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Entry, Series, Session } from '@obc/shared';
-import { buildAgenda, buildMonthGrid, buildYearOverview, computeSeriesRunPositions, dayStatus, sessionMemberStatus } from './overview';
+import { buildAgenda, buildMonthGrid, buildYearOverview, computeSeriesRunPositions, dayStatus, sessionMemberStatus, showsWeekend } from './overview';
 
 function session(overrides: Partial<Session> = {}): Session {
   return {
@@ -368,6 +368,37 @@ describe('computeSeriesRunPositions', () => {
     // A different year's series of the same id is an independent run, not
     // a third session appended to 2027's — it's `solo`, not `end`.
     expect(positions.get('2028:monday-pairs:2028-01-10')).toBe('solo');
+  });
+});
+
+describe('weekend columns', () => {
+  // January 2027: the 1st is a Friday, the 2nd a Saturday, the 3rd a Sunday.
+  const sunday = session({ id: 's-sun', date: '2027-01-10', weekday: 'sunday' });
+
+  it('a Monday-to-Friday club keeps five columns and no weekend days', () => {
+    const { weeks } = buildMonthGrid(2027, 1, [session({ date: '2027-01-11' })], [], [], '2027-01-01');
+    expect(showsWeekend([session({ date: '2027-01-11' })])).toBe(false);
+    expect(weeks.every((w) => w.length === 5)).toBe(true);
+    expect(weeks.flat().filter((c) => c != null)).toHaveLength(21);
+    expect(weeks.flat().some((c) => c?.date === '2027-01-10')).toBe(false);
+  });
+
+  it('a club with a weekend session gets seven columns, every day of the month, and the session in its Sunday column', () => {
+    const { weeks } = buildMonthGrid(2027, 1, [sunday], [], [], '2027-01-01');
+    expect(showsWeekend([sunday])).toBe(true);
+    expect(weeks.every((w) => w.length === 7)).toBe(true);
+    expect(weeks.flat().filter((c) => c != null)).toHaveLength(31);
+    // The 1st is a Friday: four leading blanks, then Fri 1, Sat 2, Sun 3.
+    expect(weeks[0]!.map((c) => c?.dayOfMonth ?? null)).toEqual([null, null, null, null, 1, 2, 3]);
+    expect(weeks[1]![6]?.date).toBe('2027-01-10');
+    expect(weeks[1]![6]?.sessions.map((s) => s.id)).toEqual(['s-sun']);
+  });
+
+  it('the caller can force the shape, so several clubs\u2019 grids line up', () => {
+    const forced = buildMonthGrid(2027, 1, [session({ date: '2027-01-11' })], [], [], '2027-01-01', true);
+    expect(forced.weeks.every((w) => w.length === 7)).toBe(true);
+    const year = buildYearOverview(2027, [sunday], [], [], '2027-01-01');
+    expect(year.every((m) => m.weeks.length === 6 && m.weeks.every((w) => w.length === 7))).toBe(true);
   });
 });
 

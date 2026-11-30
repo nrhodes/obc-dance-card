@@ -24,8 +24,16 @@ export const MEMBER_COHORTS = ['club', 'review'] as const;
 export type MemberCohort = (typeof MEMBER_COHORTS)[number];
 
 /** Day a weekday programme runs on. Tuesday is the juniors' evening. */
-export const WEEKDAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday'] as const;
+/**
+ * Every day a club can run a programme on, Monday first. A club's own days
+ * are whichever of these it has a `WeekdayProgramme` for; one that plays
+ * Monday to Friday simply never has the weekend ones.
+ */
+export const WEEKDAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'] as const;
 export type Weekday = (typeof WEEKDAYS)[number];
+
+/** The two days a Monday-to-Friday club never uses; screens add room for them only when needed. */
+export const WEEKEND_DAYS: readonly Weekday[] = ['saturday', 'sunday'];
 
 export const SCORING_TYPES = ['Scr', 'Hcp'] as const;
 export type ScoringType = (typeof SCORING_TYPES)[number];

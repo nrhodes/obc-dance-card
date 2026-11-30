@@ -67,6 +67,43 @@ describe('importProgramme', () => {
     expect(await programmeExists(year)).toBe(false);
   });
 
+  it('imports a weekend programme: a Sunday series and a Saturday one-off (a club may play at weekends)', async () => {
+    const year = freshYear();
+    const sundays = datesForWeekday(year, 0, 2);
+    const [saturday] = datesForWeekday(year, 6, 1);
+    const report = await importProgrammeHandler(
+      await adminReq({
+        year,
+        weekdaysCsv: weekdaysCsv([
+          ['sunday', 'Sunday Evening Online', '19:00', '18:50', '', ''],
+          ['saturday', 'Saturday Afternoon', '13:00', '12:45', '', ''],
+        ]),
+        seriesCsv: seriesCsv([['sunday', 'Summer Pairs', 'Scr', 'Pairs', '', '', 'yes', '', '', sundays.join(';')]]),
+        singlesCsv: singlesCsv([[saturday!, 'saturday', 'holidayBridge', 'Open Day', 'no']]),
+      }),
+    );
+    expect(report.errors).toEqual([]);
+    expect(report).toMatchObject({ weekdays: 2, series: 1, sessions: 3 });
+    expect((await db.doc(cp.weekday(year, 'sunday')).get()).data()).toMatchObject({ id: 'sunday', startTime: '19:00' });
+    const session = (await db.doc(cp.session(year, `sunday-summer-pairs-${sundays[0]}`)).get()).data();
+    expect(session).toMatchObject({ weekday: 'sunday', date: sundays[0] });
+
+    // A date that does not fall on the day written against it is still refused.
+    const otherYear = freshYear();
+    const wrong = await importProgrammeHandler(
+      await adminReq({
+        year: otherYear,
+        weekdaysCsv: weekdaysCsv([['sunday', 'Sunday Evening Online', '19:00', '18:50', '', '']]),
+        seriesCsv: seriesCsv([
+          ['sunday', 'Summer Pairs', 'Scr', 'Pairs', '', '', 'yes', '', '', datesForWeekday(otherYear, 6, 1)[0]!],
+        ]),
+        singlesCsv: EMPTY_SINGLES,
+        dryRun: true,
+      }),
+    );
+    expect(wrong.errors.map((e) => e.message).join(' ')).toMatch(/is a saturday, not a sunday/);
+  });
+
   it('happy path: writes weekdays/series/sessions with deterministic ids, denormalised fields, sorted sessionIds', async () => {
     const year = freshYear();
     // 2027-01-04 is a Monday; reuse the same weekday for every date so the
@@ -410,7 +447,7 @@ function mondaysFor(year: number, count: number): string[] {
   return dates;
 }
 
-/** `count` dates in `year` landing on `isoWeekday` (1=Monday .. 5=Friday), scanning forward from Jan 1. */
+/** `count` dates in `year` landing on JS weekday `isoWeekday` (0=Sunday, 1=Monday .. 6=Saturday), scanning forward from Jan 1. */
 function datesForWeekday(year: number, isoWeekday: number, count: number): string[] {
   const dates: string[] = [];
   const d = new Date(Date.UTC(year, 0, 1));

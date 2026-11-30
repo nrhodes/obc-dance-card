@@ -154,10 +154,14 @@ describe('SetBulkSoloStatusInputSchema', () => {
       }),
     ).toThrow();
   });
-  it('rejects an unknown weekday', () => {
+  it('rejects an unknown weekday, and accepts a weekend day', () => {
     expect(() =>
-      SetBulkSoloStatusInputSchema.parse({ clubId: 'orewa', status: 'available', filter: { weekdays: ['sunday'] } }),
+      SetBulkSoloStatusInputSchema.parse({ clubId: 'orewa', status: 'available', filter: { weekdays: ['someday'] } }),
     ).toThrow();
+    expect(
+      SetBulkSoloStatusInputSchema.parse({ clubId: 'orewa', status: 'available', filter: { weekdays: ['sunday'] } }).filter
+        .weekdays,
+    ).toEqual(['sunday']);
   });
 });
 

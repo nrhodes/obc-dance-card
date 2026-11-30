@@ -12,7 +12,7 @@
  * to `monday-x`), so a series card's sessions are only ever attached when
  * both `seriesId` *and* `year` match — never id alone.
  */
-import { todayNZ, weekdayOfNZ, type Series, type Session, type Weekday } from '@obc/shared';
+import { WEEKDAYS, WEEKEND_DAYS, todayNZ, weekdayOfNZ, type Series, type Session, type Weekday } from '@obc/shared';
 
 type Tagged<T> = T & { year: number };
 
@@ -67,13 +67,22 @@ export function buildWeekdayTimeline(
   return items.sort((a, b) => a.anchorDate.localeCompare(b.anchorDate));
 }
 
-/** Today's weekday (NZ) if it's Mon-Fri, else Monday — the programme browser's default tab. */
+/**
+ * Today's weekday (NZ): the programme browser's first guess at a tab. The
+ * screen moves to the club's first day if the club does not play today.
+ */
 export function defaultProgrammeWeekday(now: Date = new Date()): Weekday {
-  try {
-    return weekdayOfNZ(todayNZ(now));
-  } catch {
-    return 'monday';
-  }
+  return weekdayOfNZ(todayNZ(now));
+}
+
+/**
+ * The days to offer in a day picker: Monday to Friday always, and a weekend
+ * day only when `used` has it — so a Monday-to-Friday club is never offered
+ * Saturday or Sunday.
+ */
+export function offeredWeekdays(used: Iterable<Weekday>): Weekday[] {
+  const present = new Set(used);
+  return WEEKDAYS.filter((w) => !WEEKEND_DAYS.includes(w) || present.has(w));
 }
 
 /** Weekdays that actually have programme data, in `WEEKDAYS` order (callers pass the full weekdays list). */

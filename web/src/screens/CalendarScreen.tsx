@@ -30,6 +30,7 @@ import {
   mergeAgenda,
   mergeMonthGrid,
   mergeYearOverview,
+  slicesShowWeekend,
   describeDayArrangements,
   type MergedDayCell,
   type MergedSeriesKeyEntry,
@@ -53,7 +54,7 @@ const MONTH_NAMES = [
   'July', 'August', 'September', 'October', 'November', 'December',
 ];
 const SHORT_MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const WEEKDAY_HEADER = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+const WEEKDAY_HEADER = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 /**
  * Corner-squaring classes for a fused day cell (plan §21 "Calendar series
@@ -250,6 +251,10 @@ export function CalendarScreen() {
 
   const { weeks: monthWeeks, seriesKey: monthSeriesKey } = mergeMonthGrid(clubs, viewYear, viewMonth, today, clashes);
   const yearOverview = mergeYearOverview(clubs, yearViewYear, today, clashes);
+  // Saturday and Sunday columns only when a club in view plays at a weekend.
+  const weekend = slicesShowWeekend(clubs);
+  const weekdayHeader = weekend ? WEEKDAY_HEADER : WEEKDAY_HEADER.slice(0, 5);
+  const monthGridClass = weekend ? 'month-grid month-grid-weekend' : 'month-grid';
   // "Set availability…" acts on one club at a time (a club-scoped callable).
   // With several clubs in view the dialog asks which; otherwise it is the one in view.
   const availabilityClubs =
@@ -360,9 +365,9 @@ export function CalendarScreen() {
             </button>
           </div>
 
-          <div className="month-grid">
+          <div className={monthGridClass}>
             <div className="month-grid-header">
-              {WEEKDAY_HEADER.map((label) => (
+              {weekdayHeader.map((label) => (
                 <div key={label}>{label}</div>
               ))}
             </div>
@@ -405,9 +410,9 @@ export function CalendarScreen() {
             {yearOverview.map((m) => (
               <div className="card year-month-card" key={m.month}>
                 <h3>{MONTH_NAMES[m.month - 1]}</h3>
-                <div className="month-grid month-grid-compact">
+                <div className={`${monthGridClass} month-grid-compact`}>
                   <div className="month-grid-header">
-                    {WEEKDAY_HEADER.map((label) => (
+                    {weekdayHeader.map((label) => (
                       <div key={label}>{label[0]}</div>
                     ))}
                   </div>

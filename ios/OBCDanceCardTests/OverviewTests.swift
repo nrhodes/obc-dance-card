@@ -127,6 +127,25 @@ final class OverviewTests: XCTestCase {
         XCTAssertEqual(first[4]?.dayOfMonth, 1)
     }
 
+    func testAWeekendSessionAddsSaturdayAndSundayColumns() {
+        // January 2027: the 1st is a Friday; the 10th is a Sunday.
+        let sunday = session(id: "s-sun", date: "2027-01-10", weekday: .sunday)
+        XCTAssertTrue(Overview.showsWeekend([sunday]))
+        XCTAssertFalse(Overview.showsWeekend([session()]))
+        let weeks = Overview.buildMonthGrid(year: 2027, month: 1, sessions: [sunday], entries: [], today: "2027-01-01").weeks
+        XCTAssertTrue(weeks.allSatisfy { $0.count == 7 })
+        XCTAssertEqual(weeks.flatMap { $0 }.compactMap { $0 }.count, 31)
+        XCTAssertEqual(weeks[0].map { $0?.dayOfMonth }, [nil, nil, nil, nil, 1, 2, 3])
+        XCTAssertEqual(weeks[1][6]?.sessions.map(\.id), ["s-sun"])
+        let year = Overview.buildYearOverview(year: 2027, sessions: [sunday], entries: [], today: "2027-01-01")
+        XCTAssertTrue(year.allSatisfy { $0.weeks.count == 6 && $0.weeks.allSatisfy { $0.count == 7 } })
+    }
+
+    func testDayPickersOfferAWeekendDayOnlyWhenUsed() {
+        XCTAssertEqual(Weekday.offered(usedBy: [.monday]), [.monday, .tuesday, .wednesday, .thursday, .friday])
+        XCTAssertEqual(Weekday.offered(usedBy: [.sunday]), [.monday, .tuesday, .wednesday, .thursday, .friday, .sunday])
+    }
+
     func testWeekendsGetNoCellAtAll() {
         // Feb 2027 starts on a Monday: 20 weekday cells, 4 clean rows.
         let weeks = Overview.buildMonthGrid(year: 2027, month: 2, sessions: [], entries: [], today: "2027-02-01").weeks

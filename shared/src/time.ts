@@ -39,20 +39,14 @@ export function isPastNZ(date: IsoDate, now: Date = new Date()): boolean {
   return date < todayNZ(now);
 }
 
-const JS_DAY_TO_WEEKDAY: Record<number, Weekday | undefined> = {
-  1: 'monday',
-  2: 'tuesday',
-  3: 'wednesday',
-  4: 'thursday',
-  5: 'friday',
-};
+const JS_DAY_TO_WEEKDAY: readonly Weekday[] = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 
 /**
  * The `Weekday` a programme `IsoDate` (`YYYY-MM-DD`, already an NZ-local
- * calendar date per plan §6) falls on. Throws for Saturday/Sunday — the club
- * only runs Monday-Friday, and this is also how `importProgramme` catches
- * the most common transcription mistake (a date that does not match the
- * weekday printed against it).
+ * calendar date per plan §6) falls on. Any day of the week is a valid
+ * answer (a club may play at weekends); `importProgramme` compares it with
+ * the weekday written against the date to catch the most common
+ * transcription mistake.
  *
  * Deliberately implemented as plain proleptic-Gregorian calendar arithmetic
  * rather than routed through an `Intl`/`Pacific/Auckland` conversion: `date`
@@ -66,12 +60,7 @@ const JS_DAY_TO_WEEKDAY: Record<number, Weekday | undefined> = {
 export function weekdayOfNZ(date: IsoDate): Weekday {
   const [year, month, day] = date.split('-').map(Number);
   const dayIndex = new Date(Date.UTC(year ?? 1970, (month ?? 1) - 1, day ?? 1)).getUTCDay();
-  const weekday = JS_DAY_TO_WEEKDAY[dayIndex];
-  if (!weekday) {
-    const label = dayIndex === 0 ? 'Sunday' : 'Saturday';
-    throw new Error(`weekdayOfNZ: ${date} is a ${label}; the club only runs Monday-Friday`);
-  }
-  return weekday;
+  return JS_DAY_TO_WEEKDAY[dayIndex]!;
 }
 
 /** The Pacific/Auckland UTC offset, in minutes, in effect at `instant`. */
