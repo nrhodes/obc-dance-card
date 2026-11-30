@@ -1,121 +1,78 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { collection, limit, onSnapshot, orderBy, query, where } from 'firebase/firestore';
-import { type Invite } from '@obc/shared';
-import { db } from '../firebase';
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { clubPaths, type ClubId } from '@obc/shared';
 import { useEffectiveMember } from '../admin/useEffectiveMember';
-import { InvitesContext, type InvitesContextValue } from './InvitesContext';
-import { useClub } from '../club/useClub';
+import { InvitesContext, type ClubInvite, type InvitesContextValue } from './InvitesContext';
+import { RESOLVED_LIMIT, useClubInvites, type ClubInvites } from './useClubInvites';
+import { useClub, useClubs } from '../club/useClub';
 
-const RESOLVED_STATUSES = ['accepted', 'declined', 'expired', 'cancelled'] as const;
-const RESOLVED_LIMIT = 10;
+/** Reads one other club's invites and hands them up. Renders nothing. */
+function OtherClubInvites({
+  clubId,
+  uid,
+  onData,
+}: {
+  clubId: ClubId;
+  uid: string;
+  onData: (clubId: ClubId, data: ClubInvites) => void;
+}) {
+  const cp = useMemo(() => clubPaths(clubId), [clubId]);
+  const data = useClubInvites(cp, uid);
+  useEffect(() => onData(clubId, data), [clubId, data, onData]);
+  return null;
+}
 
 export function InvitesProvider({ children }: { children: ReactNode }) {
   const cp = useClub();
   // Plan Phase 6b task deliverable 2: while an admin is acting on behalf of a
   // member, this screen's "my invites" reads that member's invites instead
   // of the admin's own.
-  const { effectiveMemberId: uid } = useEffectiveMember();
+  const { effectiveMemberId: uid, onBehalfOfMemberId } = useEffectiveMember();
+  const { clubs } = useClubs();
 
-  const [incoming, setIncoming] = useState<Invite[]>([]);
-  const [outgoing, setOutgoing] = useState<Invite[]>([]);
-  const [resolvedToMe, setResolvedToMe] = useState<Invite[]>([]);
-  const [resolvedFromMe, setResolvedFromMe] = useState<Invite[]>([]);
-  const [loaded, setLoaded] = useState({ incoming: false, outgoing: false, resolvedToMe: false, resolvedFromMe: false });
-  const [error, setError] = useState<{ code: string } | null>(null);
+  const current = useClubInvites(cp, uid);
 
-  useEffect(() => {
-    if (!uid) {
-      setIncoming([]);
-      setOutgoing([]);
-      setResolvedToMe([]);
-      setResolvedFromMe([]);
-      setLoaded({ incoming: true, outgoing: true, resolvedToMe: true, resolvedFromMe: true });
-      setError(null);
-      return;
+  // Every other club the person belongs to, whether or not it is among the
+  // "Clubs shown". None while acting on behalf: that is about one member of
+  // one club, and an admin's rights stop at their own club.
+  const otherIds = useMemo(
+    () => (uid && !onBehalfOfMemberId ? clubs.map((c) => c.id).filter((id) => id !== cp.clubId) : []),
+    [uid, onBehalfOfMemberId, clubs, cp],
+  );
+  const [others, setOthers] = useState<ReadonlyMap<ClubId, ClubInvites>>(new Map());
+  const handleData = useCallback((clubId: ClubId, data: ClubInvites) => {
+    setOthers((prev) => new Map(prev).set(clubId, data));
+  }, []);
+
+  const value = useMemo<InvitesContextValue>(() => {
+    const perClub: Array<[ClubId, ClubInvites]> = [[cp.clubId, current]];
+    let waiting = false;
+    for (const id of otherIds) {
+      const d = others.get(id);
+      if (d) perClub.push([id, d]);
+      else waiting = true;
     }
-    setError(null);
-
-    const invites = collection(db, cp.invites());
-    const onError = (name: string, key: keyof typeof loaded) => (err: { code: string }) => {
-      console.error('subscription_failed', name, err.code);
-      setError({ code: err.code });
-      setLoaded((l) => ({ ...l, [key]: true }));
+    const gather = (pick: (d: ClubInvites) => ClubInvites['incoming'], by: 'createdAt' | 'updatedAt'): ClubInvite[] =>
+      perClub
+        .flatMap(([clubId, d]) => pick(d).map((invite) => ({ clubId, invite })))
+        .sort((a, b) => b.invite[by].localeCompare(a.invite[by]));
+    return {
+      incoming: current.incoming,
+      outgoing: current.outgoing,
+      resolved: current.resolved,
+      all: {
+        incoming: gather((d) => d.incoming, 'createdAt'),
+        outgoing: gather((d) => d.outgoing, 'createdAt'),
+        resolved: gather((d) => d.resolved, 'updatedAt').slice(0, RESOLVED_LIMIT),
+      },
+      loading: waiting || perClub.some(([, d]) => d.loading),
+      error: perClub.map(([, d]) => d.error).find((e): e is { code: string } => e != null) ?? null,
     };
+  }, [cp, current, otherIds, others]);
 
-    const unsubIncoming = onSnapshot(
-      query(invites, where('toMemberId', '==', uid), where('status', '==', 'pending'), orderBy('createdAt', 'desc')),
-      (snap) => {
-        setIncoming(snap.docs.map((d) => d.data() as Invite));
-        setLoaded((l) => ({ ...l, incoming: true }));
-      },
-      onError('invites_incoming', 'incoming'),
-    );
-
-    const unsubOutgoing = onSnapshot(
-      query(invites, where('fromMemberId', '==', uid), where('status', '==', 'pending'), orderBy('createdAt', 'desc')),
-      (snap) => {
-        setOutgoing(snap.docs.map((d) => d.data() as Invite));
-        setLoaded((l) => ({ ...l, outgoing: true }));
-      },
-      onError('invites_outgoing', 'outgoing'),
-    );
-
-    const unsubResolvedToMe = onSnapshot(
-      query(
-        invites,
-        where('toMemberId', '==', uid),
-        where('status', 'in', [...RESOLVED_STATUSES]),
-        orderBy('createdAt', 'desc'),
-        limit(RESOLVED_LIMIT),
-      ),
-      (snap) => {
-        setResolvedToMe(snap.docs.map((d) => d.data() as Invite));
-        setLoaded((l) => ({ ...l, resolvedToMe: true }));
-      },
-      onError('invites_resolved_to_me', 'resolvedToMe'),
-    );
-
-    const unsubResolvedFromMe = onSnapshot(
-      query(
-        invites,
-        where('fromMemberId', '==', uid),
-        where('status', 'in', [...RESOLVED_STATUSES]),
-        orderBy('createdAt', 'desc'),
-        limit(RESOLVED_LIMIT),
-      ),
-      (snap) => {
-        setResolvedFromMe(snap.docs.map((d) => d.data() as Invite));
-        setLoaded((l) => ({ ...l, resolvedFromMe: true }));
-      },
-      onError('invites_resolved_from_me', 'resolvedFromMe'),
-    );
-
-    return () => {
-      unsubIncoming();
-      unsubOutgoing();
-      unsubResolvedToMe();
-      unsubResolvedFromMe();
-    };
-  }, [uid, cp]);
-
-  const resolved = useMemo(
-    () =>
-      [...resolvedToMe, ...resolvedFromMe]
-        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-        .slice(0, RESOLVED_LIMIT),
-    [resolvedToMe, resolvedFromMe],
+  return (
+    <InvitesContext.Provider value={value}>
+      {uid && otherIds.map((id) => <OtherClubInvites key={id} clubId={id} uid={uid} onData={handleData} />)}
+      {children}
+    </InvitesContext.Provider>
   );
-
-  const value = useMemo<InvitesContextValue>(
-    () => ({
-      incoming,
-      outgoing,
-      resolved,
-      loading: !loaded.incoming || !loaded.outgoing || !loaded.resolvedToMe || !loaded.resolvedFromMe,
-      error,
-    }),
-    [incoming, outgoing, resolved, loaded, error],
-  );
-
-  return <InvitesContext.Provider value={value}>{children}</InvitesContext.Provider>;
 }

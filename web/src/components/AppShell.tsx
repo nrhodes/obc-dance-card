@@ -15,7 +15,8 @@ import { usePlatformAdmin } from '../platform/usePlatformAdmin';
 
 export function AppShell() {
   const { member, signOut } = useAuth();
-  const { incoming } = useInvites();
+  // Every club's pending invites, not only the current club's (plan §21 B14.6).
+  const incoming = useInvites().all.incoming;
   const { unreadCount } = useNotifications();
   const { actingAs, stopActingAs } = useActingAs();
   const { toast, dismissToast } = usePushForeground();
