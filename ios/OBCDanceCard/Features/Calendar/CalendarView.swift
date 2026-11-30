@@ -64,7 +64,8 @@ private let legendStatuses: [DayStatus] = [.booked, .partly, .seeking, .open, .u
 private let shortMonthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 private let monthNames = ["January", "February", "March", "April", "May", "June",
                           "July", "August", "September", "October", "November", "December"]
-private let weekdayHeader = ["Mon", "Tue", "Wed", "Thu", "Fri"]
+/// Monday first; the grid shows the first five, or all seven for a club that plays at a weekend.
+private let weekdayHeader = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
 // MARK: - Screen
 
@@ -349,10 +350,10 @@ private struct MonthGrid: View {
         // An eager `Grid`, not a LazyVGrid: inside a List a lazy grid reports
         // a smaller height than it draws, so the row came out too short and
         // its first/last rows were clipped (month titles lost off the top of
-        // the Year view). A month is at most 6×5 cells — nothing to be lazy about.
+        // the Year view). A month is at most 6×7 cells — nothing to be lazy about.
         Grid(horizontalSpacing: spacing, verticalSpacing: spacing) {
             GridRow {
-                ForEach(weekdayHeader, id: \.self) { label in
+                ForEach(Array(weekdayHeader.prefix(weeks.first?.count ?? 5)), id: \.self) { label in
                     // Semibold so the header row reads as labels, not as
                     // another row of day numbers (Neil, 2026-09-11).
                     Text(compact ? String(label.prefix(1)) : label)
@@ -526,7 +527,7 @@ struct SetAvailabilitySheet: View {
                     }
                 }
                 Section("Weekdays") {
-                    ForEach(Weekday.allCases, id: \.self) { wd in
+                    ForEach(Weekday.offered(usedBy: sessions.map(\.weekday)), id: \.self) { wd in
                         Toggle(wd.rawValue.capitalized, isOn: Binding(
                             get: { weekdays.contains(wd) },
                             set: { on in if on { weekdays.insert(wd) } else { weekdays.remove(wd) } }

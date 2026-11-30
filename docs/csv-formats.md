@@ -97,7 +97,7 @@ deactivated / unchanged / errors.
 
 | Column | Notes |
 |---|---|
-| `weekday` | `monday`…`friday` |
+| `weekday` | `monday`…`sunday` (a club that plays Monday to Friday just has no weekend rows) |
 | `label` | e.g. `Monday Afternoon` |
 | `startTime` | `HH:MM` 24h |
 | `seatedBy` | `HH:MM` 24h |
@@ -108,7 +108,7 @@ deactivated / unchanged / errors.
 
 | Column | Notes |
 |---|---|
-| `weekday` | `monday`…`friday` |
+| `weekday` | `monday`…`sunday` |
 | `name` | series name as printed |
 | `scoring` | `Scr` or `Hcp` |
 | `format` | `Pairs`, `Teams`, or `Individual` |
@@ -125,7 +125,7 @@ deactivated / unchanged / errors.
 | Column | Notes |
 |---|---|
 | `date` | `YYYY-MM-DD` |
-| `weekday` | `monday`…`friday` |
+| `weekday` | `monday`…`sunday` |
 | `kind` | `holidayBridge` or `noBridge` |
 | `title` | e.g. `Labour Day - Holiday Bridge` |
 | `partnerRequired` | boolean; ignored for `noBridge` |

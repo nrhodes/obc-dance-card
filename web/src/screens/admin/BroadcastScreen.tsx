@@ -7,7 +7,7 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
-import { todayNZ, WEEKDAYS, type Entry, type Weekday } from '@obc/shared';
+import { todayNZ, type Entry, type Weekday } from '@obc/shared';
 import type { AppError } from '../../firebase';
 import { db } from '../../firebase';
 import { broadcast } from '../../api';
@@ -16,6 +16,7 @@ import { useMembersDirectory } from '../../members/useMembersDirectory';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { SubscriptionError } from '../../components/SubscriptionError';
 import { useClub } from '../../club/useClub';
+import { offeredWeekdays } from '../../lib/programmeView';
 
 const WEEKDAY_LABELS: Record<Weekday, string> = {
   monday: 'Monday',
@@ -23,6 +24,8 @@ const WEEKDAY_LABELS: Record<Weekday, string> = {
   wednesday: 'Wednesday',
   thursday: 'Thursday',
   friday: 'Friday',
+  saturday: 'Saturday',
+  sunday: 'Sunday',
 };
 
 export function BroadcastScreen() {
@@ -117,7 +120,8 @@ export function BroadcastScreen() {
         </div>
         <fieldset>
           <legend>Only members with a future session on (optional)</legend>
-          {WEEKDAYS.map((w) => (
+          {/* Saturday and Sunday only when someone has a future session on one. */}
+          {offeredWeekdays(futureEntries.map((e) => e.weekday)).map((w) => (
             <label key={w} className="checkbox-field">
               <input type="checkbox" checked={weekdays.includes(w)} onChange={() => toggleWeekday(w)} />
               {WEEKDAY_LABELS[w]}

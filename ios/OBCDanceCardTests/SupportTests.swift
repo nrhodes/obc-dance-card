@@ -123,9 +123,9 @@ final class ProgrammeTimelineTests: XCTestCase {
         XCTAssertTrue(items.isEmpty)
     }
 
-    func testDefaultWeekdayFallsBackToMondayOnAWeekend() {
-        // 2027-01-16 (NZ) is a Saturday.
-        XCTAssertEqual(ProgrammeTimeline.defaultWeekday(now: Fx.instant("2027-01-16T02:00:00Z")), .monday)
+    func testDefaultWeekdayIsTodayEvenAtAWeekend() {
+        // 2027-01-16 (NZ) is a Saturday; the screen falls back if the club does not play then.
+        XCTAssertEqual(ProgrammeTimeline.defaultWeekday(now: Fx.instant("2027-01-16T02:00:00Z")), .saturday)
         // 2027-01-13 (NZ) is a Wednesday.
         XCTAssertEqual(ProgrammeTimeline.defaultWeekday(now: Fx.instant("2027-01-13T02:00:00Z")), .wednesday)
     }

@@ -66,7 +66,11 @@ describe('parseWeekday', () => {
     expect(parseWeekday('Monday')).toBe('monday');
   });
   it('throws on an unknown day', () => {
-    expect(() => parseWeekday('Saturday')).toThrow(/weekday/);
+    expect(() => parseWeekday('Someday')).toThrow(/weekday/);
+  });
+  it('accepts a weekend day', () => {
+    expect(parseWeekday('Saturday')).toBe('saturday');
+    expect(parseWeekday('sunday')).toBe('sunday');
   });
 });
 

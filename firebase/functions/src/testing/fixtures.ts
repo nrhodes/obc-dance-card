@@ -137,6 +137,8 @@ const JS_WEEKDAY_INDEX: Record<Weekday, number> = {
   wednesday: 3,
   thursday: 4,
   friday: 5,
+  saturday: 6,
+  sunday: 0,
 };
 
 function addDaysIso(date: IsoDate, days: number): IsoDate {

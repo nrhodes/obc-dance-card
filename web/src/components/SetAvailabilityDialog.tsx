@@ -13,9 +13,10 @@
  * seconds between client and server render is not worth chasing here).
  */
 import { useState } from 'react';
-import { WEEKDAYS, todayNZ, type ClubId, type Entry, type IsoDate, type Session, type Weekday } from '@obc/shared';
+import { todayNZ, type ClubId, type Entry, type IsoDate, type Session, type Weekday } from '@obc/shared';
 import { Dialog } from './Dialog';
 import { previewBulkAvailability } from '../lib/bulkAvailability';
+import { offeredWeekdays } from '../lib/programmeView';
 
 export type BulkAvailabilityStatus = 'available' | 'unavailable' | 'clear';
 
@@ -89,7 +90,11 @@ export function SetAvailabilityDialog({
   const sessions = chosen?.sessions ?? onlySessions;
   const entries = chosen?.entries ?? onlyEntries;
   const [status, setStatus] = useState<BulkAvailabilityStatus>('available');
-  const [weekdays, setWeekdays] = useState<Weekday[]>([]);
+  const [tickedWeekdays, setWeekdays] = useState<Weekday[]>([]);
+  // Saturday and Sunday are offered only for a club that plays on them; a
+  // day ticked for one club and not offered by the next one chosen is dropped.
+  const offered = offeredWeekdays(sessions.map((s) => s.weekday));
+  const weekdays = tickedWeekdays.filter((wd) => offered.includes(wd));
   const [fromDate, setFromDate] = useState<IsoDate>(todayNZ());
   const [toDate, setToDate] = useState<IsoDate>(defaultToDate);
 
@@ -139,7 +144,7 @@ export function SetAvailabilityDialog({
 
       <fieldset className="fieldset-plain">
         <legend>Weekdays</legend>
-        {WEEKDAYS.map((wd) => (
+        {offered.map((wd) => (
           <label key={wd} className="checkbox-field">
             <input type="checkbox" checked={weekdays.includes(wd)} onChange={() => toggleWeekday(wd)} />
             {capitalize(wd)}

@@ -14,6 +14,7 @@ import {
   buildAgenda,
   buildMonthGrid,
   buildYearOverview,
+  showsWeekend,
   isBookedEntry,
   type AgendaSessionEntry,
   type DayStatus,
@@ -302,6 +303,11 @@ export interface MergedMonthGrid {
   seriesKey: MergedSeriesKeyEntry[];
 }
 
+/** Saturday and Sunday columns appear when any club in view plays at a weekend; every club's grid then has them. */
+export function slicesShowWeekend(slices: readonly ClubSlice[]): boolean {
+  return slices.some((slice) => showsWeekend(slice.sessions));
+}
+
 /** The Month view across clubs. Every club's grid for a month has the same shape, so they combine cell by cell. */
 export function mergeMonthGrid(
   slices: readonly ClubSlice[],
@@ -310,10 +316,11 @@ export function mergeMonthGrid(
   today: IsoDate,
   clashes: Clashes,
 ): MergedMonthGrid {
+  const weekend = slicesShowWeekend(slices);
   const grids = slices.map((slice) => ({
     slice,
     clubId: slice.clubId,
-    grid: buildMonthGrid(year, month, slice.sessions, slice.entries, slice.series, today),
+    grid: buildMonthGrid(year, month, slice.sessions, slice.entries, slice.series, today, weekend),
   }));
   return {
     weeks: mergeWeeks(
@@ -333,9 +340,10 @@ export interface MergedYearMonth {
 
 /** The Year view across clubs. */
 export function mergeYearOverview(slices: readonly ClubSlice[], year: number, today: IsoDate, clashes: Clashes): MergedYearMonth[] {
+  const weekend = slicesShowWeekend(slices);
   const perClub = slices.map((slice) => ({
     slice,
-    months: buildYearOverview(year, slice.sessions, slice.entries, slice.series, today),
+    months: buildYearOverview(year, slice.sessions, slice.entries, slice.series, today, weekend),
   }));
   return Array.from({ length: 12 }, (_, i) => ({
     month: i + 1,

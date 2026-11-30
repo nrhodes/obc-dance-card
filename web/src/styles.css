@@ -855,6 +855,13 @@ td {
   gap: 4px;
 }
 
+/* A club that plays at a weekend: Saturday and Sunday columns as well. */
+.month-grid-weekend .month-grid-header,
+.month-grid-weekend .month-grid-week {
+  /* `minmax(0, …)`: seven cells must shrink to fit a phone rather than overflow. */
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
 /* No `background`/`color` here: every cell also carries a `.day-status-*`
    class, which supplies both (the whole cell is the colour swatch). A
    same-specificity background on `.month-cell` would win by source order

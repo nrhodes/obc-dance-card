@@ -26,12 +26,10 @@
  *                  views is to make these easy to spot.
  *
  * All date math goes through `@obc/shared`'s NZ-local helpers
- * (`todayNZ`/`addDaysNZ`/`weekdayOfNZ`); `weekdayOfNZ` throws for
- * Saturday/Sunday (the club only runs Monday-Friday), so every place that
- * walks raw calendar dates either skips the weekend day entirely (the
- * month/year grids, which have no weekend columns) or never needs it in the
- * first place (the agenda only ever looks at dates sessions actually exist
- * on, which are always weekdays).
+ * (`todayNZ`/`addDaysNZ`/`weekdayOfNZ`). A club may play at weekends: the
+ * month/year grids grow Saturday and Sunday columns only when a session
+ * falls on one (`showsWeekend`), so a Monday-to-Friday club's grid is five
+ * columns as it always was.
  *
  * `Session` already denormalises `title`/`format` (plan §5.4), so none of
  * these builders need a `series` lookup to label a session — and a
@@ -60,7 +58,7 @@
  * same year-qualified pattern as `lib/card.ts#cardSessionTitle` — a bare
  * `seriesId` match is not safe.
  */
-import { addDaysNZ, todayNZ, weekdayOfNZ, type Entry, type IsoDate, type Series, type Session, type Weekday } from '@obc/shared';
+import { WEEKEND_DAYS, addDaysNZ, todayNZ, weekdayOfNZ, type Entry, type IsoDate, type Series, type Session, type Weekday } from '@obc/shared';
 
 /**
  * `series` may come from `useProgramme()`'s merged, multi-year view (each
@@ -143,7 +141,7 @@ export interface AgendaDay {
 /**
  * Chronological day buckets starting at `fromDate`, `days` calendar days
  * long, one bucket per day that actually has a bookable session — days with
- * none (including every Saturday/Sunday, which never have sessions) are
+ * none are
  * omitted rather than rendered as empty rows.
  */
 export function buildAgenda(fromDate: IsoDate, days: number, sessions: readonly Session[], entries: readonly Entry[]): AgendaDay[] {
@@ -248,18 +246,29 @@ export interface MonthSeriesKeyEntry {
   dates: IsoDate[];
 }
 
-/** One calendar week, Monday..Friday; `null` for a slot outside the month (padding only, never a real weekend column). */
+/**
+ * One calendar week, Monday first: five slots (Monday..Friday) or, when the
+ * weekend is shown, seven. `null` is a slot outside the month (padding).
+ */
 export type MonthWeek = Array<MonthDayCell | null>;
 
-const WEEKDAY_COLUMN: Record<Weekday, number> = { monday: 0, tuesday: 1, wednesday: 2, thursday: 3, friday: 4 };
+const WEEKDAY_COLUMN: Record<Weekday, number> = {
+  monday: 0,
+  tuesday: 1,
+  wednesday: 2,
+  thursday: 3,
+  friday: 4,
+  saturday: 5,
+  sunday: 6,
+};
 
-/** `weekdayOfNZ` throws for Saturday/Sunday (plan §6) — every calendar-day walk in this module goes through this instead. */
-function weekdayOfNZOrNull(date: IsoDate): Weekday | null {
-  try {
-    return weekdayOfNZ(date);
-  } catch {
-    return null;
-  }
+/**
+ * Whether a calendar needs Saturday and Sunday columns: only when some
+ * session actually falls on one. A club that plays Monday to Friday keeps
+ * its five-column grid.
+ */
+export function showsWeekend(sessions: readonly Pick<Session, 'weekday'>[]): boolean {
+  return sessions.some((s) => WEEKEND_DAYS.includes(s.weekday));
 }
 
 function daysInMonth(year: number, month: number): number {
@@ -282,8 +291,10 @@ export interface MonthGrid {
 }
 
 /**
- * `year`/`month` (1-12) as Mon-Fri weeks — no weekend columns at all, since
- * the programme never runs Saturday/Sunday. Leading/trailing slots that fall
+ * `year`/`month` (1-12) as Monday-first weeks. There are no weekend columns
+ * unless `weekend` is true, which by default is when one of `sessions` falls
+ * on a Saturday or Sunday; a caller laying several clubs' grids side by side
+ * passes it so they all have the same shape. Leading/trailing slots that fall
  * outside the month (so day 1 doesn't have to land in column 0, and the
  * final week is padded out to a full row) are `null`.
  *
@@ -301,21 +312,24 @@ export function buildMonthGrid(
   entries: readonly Entry[],
   series: readonly Tagged<Series>[] = [],
   today: IsoDate = todayNZ(),
+  weekend: boolean = showsWeekend(sessions),
 ): MonthGrid {
+  const columns = weekend ? 7 : 5;
   const runPositions = computeSeriesRunPositions(sessions);
   const cells: Array<MonthDayCell | null> = [];
   // `seriesId` -> ascending dates, restricted to this month, for the key.
   const keyDatesBySeries = new Map<string, IsoDate[]>();
   const keyNameBySeries = new Map<string, string>();
 
-  const firstWeekday = weekdayOfNZOrNull(isoDate(year, month, 1));
-  const leadingBlanks = firstWeekday ? WEEKDAY_COLUMN[firstWeekday] : 0;
+  // A month that starts at the weekend, with no weekend columns, starts in column 0.
+  const firstColumn = WEEKDAY_COLUMN[weekdayOfNZ(isoDate(year, month, 1))];
+  const leadingBlanks = firstColumn < columns ? firstColumn : 0;
   for (let i = 0; i < leadingBlanks; i++) cells.push(null);
 
   const total = daysInMonth(year, month);
   for (let day = 1; day <= total; day++) {
     const date = isoDate(year, month, day);
-    if (!weekdayOfNZOrNull(date)) continue; // Saturday/Sunday: no column for it at all.
+    if (WEEKDAY_COLUMN[weekdayOfNZ(date)] >= columns) continue; // Weekend, and no column for it.
     const daySessions = bookableSessionsOn(date, sessions);
 
     const seriesSessions = daySessions.filter((s) => s.seriesId != null);
@@ -344,10 +358,10 @@ export function buildMonthGrid(
     });
   }
 
-  while (cells.length % 5 !== 0) cells.push(null);
+  while (cells.length % columns !== 0) cells.push(null);
 
   const weeks: MonthWeek[] = [];
-  for (let i = 0; i < cells.length; i += 5) weeks.push(cells.slice(i, i + 5));
+  for (let i = 0; i < cells.length; i += columns) weeks.push(cells.slice(i, i + columns));
 
   const seriesKey: MonthSeriesKeyEntry[] = [...keyDatesBySeries.entries()]
     .map(([seriesId, dates]) => ({
@@ -369,14 +383,13 @@ export interface YearMonthOverview {
 }
 
 /**
- * A month spans at most 6 distinct Mon–Fri weeks; the year view pads every
+ * A month spans at most 6 distinct weeks; the year view pads every
  * month to exactly this many rows (with all-blank weeks) so the twelve
  * mini-month cards are the same height and their week rows line up across
  * columns.
  */
 const YEAR_VIEW_WEEK_ROWS = 6;
 
-const BLANK_WEEK: MonthWeek = [null, null, null, null, null];
 
 /**
  * Every month (Jan-Dec) of `year`, each as `buildMonthGrid` would build it
@@ -389,10 +402,12 @@ export function buildYearOverview(
   entries: readonly Entry[],
   series: readonly Tagged<Series>[] = [],
   today: IsoDate = todayNZ(),
+  weekend: boolean = showsWeekend(sessions),
 ): YearMonthOverview[] {
+  const blankWeek: MonthWeek = Array.from({ length: weekend ? 7 : 5 }, () => null);
   return Array.from({ length: 12 }, (_, i) => {
-    const weeks = [...buildMonthGrid(year, i + 1, sessions, entries, series, today).weeks];
-    while (weeks.length < YEAR_VIEW_WEEK_ROWS) weeks.push(BLANK_WEEK);
+    const weeks = [...buildMonthGrid(year, i + 1, sessions, entries, series, today, weekend).weeks];
+    while (weeks.length < YEAR_VIEW_WEEK_ROWS) weeks.push(blankWeek);
     return { month: i + 1, weeks };
   });
 }

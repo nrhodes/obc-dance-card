@@ -57,11 +57,10 @@ final class NZDateTests: XCTestCase {
         XCTAssertEqual(NZDate.weekday(of: "2027-01-15"), .friday)
     }
 
-    func testWeekdayRejectsTheWeekend() {
-        // The club only runs Monday-Friday; a weekend date is a transcription
-        // error, which the TS version throws on and this one reports as nil.
-        XCTAssertNil(NZDate.weekday(of: "2027-01-16")) // Saturday
-        XCTAssertNil(NZDate.weekday(of: "2027-01-17")) // Sunday
+    func testWeekdayResolvesTheWeekend() {
+        // A club may play at weekends.
+        XCTAssertEqual(NZDate.weekday(of: "2027-01-16"), .saturday)
+        XCTAssertEqual(NZDate.weekday(of: "2027-01-17"), .sunday)
     }
 
     func testWeekdayIsUnaffectedByDSTAdjacentDates() {

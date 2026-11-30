@@ -36,9 +36,20 @@ enum MemberRole: String, Codable, Hashable {
     case admin
 }
 
-/// `WEEKDAYS` — the club runs Monday–Friday only.
+/// `WEEKDAYS` — every day a club can run a programme on, Monday first. A
+/// club that plays Monday to Friday simply never has the weekend ones.
 enum Weekday: String, Codable, CaseIterable, Hashable {
-    case monday, tuesday, wednesday, thursday, friday
+    case monday, tuesday, wednesday, thursday, friday, saturday, sunday
+
+    /// `WEEKEND_DAYS` — screens add room for these only when a club uses them.
+    var isWeekend: Bool { self == .saturday || self == .sunday }
+
+    /// The days to offer in a day picker: Monday to Friday always, a weekend
+    /// day only when `used` has it. Mirrors `offeredWeekdays`.
+    static func offered<S: Sequence>(usedBy used: S) -> [Weekday] where S.Element == Weekday {
+        let present = Set(used)
+        return allCases.filter { !$0.isWeekend || present.contains($0) }
+    }
 
     /// Short tab label, mirroring `web/src/lib/format.ts#shortWeekdayLabel`.
     var shortLabel: String {
@@ -48,6 +59,8 @@ enum Weekday: String, Codable, CaseIterable, Hashable {
         case .wednesday: return "Wed"
         case .thursday: return "Thu"
         case .friday: return "Fri"
+        case .saturday: return "Sat"
+        case .sunday: return "Sun"
         }
     }
 }

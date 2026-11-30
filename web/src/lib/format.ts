@@ -51,6 +51,8 @@ const SHORT_WEEKDAY_LABELS: Record<Weekday, string> = {
   wednesday: 'Wed',
   thursday: 'Thu',
   friday: 'Fri',
+  saturday: 'Sat',
+  sunday: 'Sun',
 };
 
 /** Short tab label for a `Weekday`, e.g. `"monday"` -> `"Mon"`. */
