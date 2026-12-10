@@ -63,6 +63,18 @@ export function PrivacyScreen() {
         record of admin actions is kept for 2 years for accountability.
       </p>
 
+      <h2>Invitations to join</h2>
+      <p>
+        Where a club allows it, a member can invite someone to join by giving that person&apos;s name
+        and email address. We send the person one email saying who invited them. They become a
+        member only if they accept and a club admin confirms them; until then they have no account
+        and can see nothing. What they tell the club when accepting (phone, grade, NZ Bridge
+        number) goes to the club&apos;s admins, not to the member who invited them. An invitation
+        that isn&apos;t answered lapses after 30 days, and 30 days after any invitation ends the
+        name and email address are removed from it. Anyone invited can ask not to be emailed
+        invitations again.
+      </p>
+
       <h2>Your choices</h2>
       <p>
         You can update your phone number and notification preferences any time in Profile. To have

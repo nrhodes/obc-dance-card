@@ -2540,7 +2540,11 @@ text above, each on purpose:*
   `updateClub` does not carry the setting.*
 - *An admin closes an invitation by declining it; only an inviter withdraws.*
 
-*No screen calls any of this yet, and no club has the setting on.*
+*Steps 2, 3 and 5 followed the same day: the web screens for members, admins
+and the invited person, the nightly job (`memberInvitationsNightly`, 03:45 NZ),
+the privacy page, manual and runbook. A scrubbed invitation keeps `emailHash`
+and has empty `emailLower`, `firstName` and `lastName`. Step 4 (iOS) is still to
+do, the uniform-timing test now covers an invited address. No club has the setting on.*
 
 **First build**
 

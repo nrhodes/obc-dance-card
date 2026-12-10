@@ -20,6 +20,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { FieldValue } from 'firebase-admin/firestore';
 import { onCall, HttpsError, type CallableRequest } from 'firebase-functions/v2/https';
+import { onSchedule } from 'firebase-functions/v2/scheduler';
 import {
   DecideMemberInvitationInputSchema,
   InviteMemberInputSchema,
@@ -728,3 +729,109 @@ export async function setMemberInvitesHandler(req: CallableRequest<SetMemberInvi
 }
 
 export const setMemberInvites = onCall(callableOptions, setMemberInvitesHandler);
+
+/* ------------------------------- nightly job ------------------------------ */
+
+/** A closed invitation keeps its name and address this long, so an admin can see what happened. */
+export const SCRUB_AFTER_DAYS = 30;
+/** While an accepted invitation waits for an admin, they are reminded after this many days. */
+const ADMIN_REMINDER_DAYS = [7, 21] as const;
+
+export interface MemberInvitationsNightlyResult {
+  expired: number;
+  reminded: number;
+  scrubbed: number;
+}
+
+/**
+ * One club's nightly pass over its invitations (plan §21 B15.1):
+ *  - an open invitation past `expiresAt` closes as `expired`: the inviters
+ *    are told, and the person is emailed only if they had accepted;
+ *  - an accepted invitation still waiting for an admin earns the admins a
+ *    reminder at 7 days and again at 21, each once;
+ *  - an invitation closed 30 days ago is scrubbed to the hash of its
+ *    address, its inviters and how it ended.
+ *
+ * The invited person is never reminded of anything: one unsolicited email
+ * per person per club is the rule.
+ */
+export async function runMemberInvitationsNightlyForClub(
+  cp: ClubPaths,
+  nowMs: number = Date.now(),
+): Promise<MemberInvitationsNightlyResult> {
+  const result: MemberInvitationsNightlyResult = { expired: 0, reminded: 0, scrubbed: 0 };
+  const collection = db.collection(cp.memberInvitations());
+
+  const open = await collection.where('status', '==', 'open').get();
+  let admins: string[] | undefined;
+  for (const doc of open.docs) {
+    const invitation = doc.data() as MemberInvitation;
+    if (new Date(invitation.expiresAt).getTime() <= nowMs) {
+      if (await closeInvitation(cp, invitation.id, 'expired', { tell: 'inviters' })) result.expired += 1;
+      continue;
+    }
+    if (!invitation.acceptedAt || invitation.approvedAt) continue;
+    const waitedDays = (nowMs - new Date(invitation.acceptedAt).getTime()) / DAY_MS;
+    const due = ADMIN_REMINDER_DAYS.filter((days) => waitedDays >= days).length;
+    if (due <= (invitation.adminRemindersSent ?? 0)) continue;
+    // Marked first: a reminder that fails to send is not worth sending twice.
+    await doc.ref.update({ adminRemindersSent: due, updatedAt: new Date(nowMs).toISOString() });
+    admins ??= await adminIds(cp);
+    const name = fullName(invitation);
+    await notifyAll(
+      admins,
+      'member_invitation_waiting',
+      `${name} is still waiting to join`,
+      `${name} accepted an invitation to join ${await clubName(cp)} ${Math.floor(waitedDays)} days ago and is waiting for an administrator to confirm them.`,
+      { clubId: cp.clubId, invitationId: invitation.id },
+    );
+    result.reminded += 1;
+  }
+
+  const cutoff = new Date(nowMs - SCRUB_AFTER_DAYS * DAY_MS).toISOString();
+  const closed = await collection.where('closedAt', '<=', cutoff).get();
+  for (const doc of closed.docs) {
+    const invitation = doc.data() as MemberInvitation;
+    if (invitation.scrubbedAt || invitation.status === 'open') continue;
+    const now = new Date(nowMs).toISOString();
+    const batch = db.batch();
+    batch.update(doc.ref, {
+      emailLower: '',
+      firstName: '',
+      lastName: '',
+      emailHash: sha256(invitation.emailLower),
+      scrubbedAt: now,
+      updatedAt: now,
+    });
+    batch.delete(db.doc(cp.memberInvitationDetails(invitation.id)));
+    await batch.commit();
+    result.scrubbed += 1;
+  }
+  return result;
+}
+
+/** Every club's pass, then the tickets that have run out (they are person-level, not a club's). */
+export async function runMemberInvitationsNightly(nowMs: number = Date.now()): Promise<MemberInvitationsNightlyResult> {
+  const total: MemberInvitationsNightlyResult = { expired: 0, reminded: 0, scrubbed: 0 };
+  for (const cp of await allClubs()) {
+    const one = await runMemberInvitationsNightlyForClub(cp, nowMs);
+    total.expired += one.expired;
+    total.reminded += one.reminded;
+    total.scrubbed += one.scrubbed;
+  }
+  const stale = await db
+    .collection(paths.memberInvitationTickets())
+    .where('expiresAt', '<=', new Date(nowMs).toISOString())
+    .get();
+  await Promise.all(stale.docs.map((d) => d.ref.delete()));
+  logger.info('member_invitations_nightly', { ...total, ticketsDeleted: stale.size });
+  return total;
+}
+
+/** 03:45 Pacific/Auckland daily, after `purgeExpired` (03:30). */
+export const memberInvitationsNightly = onSchedule(
+  { schedule: '45 3 * * *', timeZone: 'Pacific/Auckland', region: 'australia-southeast1', secrets: SMTP_SECRETS },
+  async () => {
+    await runMemberInvitationsNightly();
+  },
+);

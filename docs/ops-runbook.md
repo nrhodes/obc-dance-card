@@ -537,6 +537,17 @@ or the distro package).
   address stops working, the new one starts. Their card is keyed on uid, so it
   survives if the uid is unchanged — for an email change, the member re-links on
   next login. (Detailed procedure TBD in Phase 1.)
+- **Members inviting members (plan §21 B15.1):** off for every club until one
+  of its admins turns it on at Admin → Members → Waiting to join (the server
+  refuses while the club has no web address: set `hostnames` or rely on
+  `WEB_APP_BASE_URL`). `memberInvitationsNightly` (03:45 NZ) closes invitations
+  past their 30 days, reminds admins at 7 and 21 days about accepted ones, scrubs
+  name and address from invitations closed 30 days ago, and deletes spent
+  tickets; it logs one `member_invitations_nightly` line with counts. To stop a
+  particular address being emailed invitations, the person uses "Don't email me
+  invitations again" when declining; that writes `emailSuppressions/{hash}`,
+  which only functions read. There is no un-suppress screen: delete that
+  document if someone asks to be invitable again.
 - **Suspected split pairing:** run `runPairingSweep` (below) — it reports and
   optionally repairs one-sided/mismatched entries and I9 team mismatches, and
   writes to `auditLog`.

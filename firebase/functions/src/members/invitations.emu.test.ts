@@ -28,6 +28,8 @@ import { requestLoginCodeHandler, verifyLoginCodeHandler } from '../auth/emailCo
 import { cp, fakeCallableRequest, makeMember, makeProgramme, notificationsFor, sessionInFuture } from '../testing/fixtures.js';
 import {
   INVITES_PER_DAY,
+  runMemberInvitationsNightly,
+  runMemberInvitationsNightlyForClub,
   decideMemberInvitationHandler,
   inviteMemberHandler,
   respondToMemberInvitationHandler,
@@ -458,4 +460,106 @@ describe('respondToMemberInvitation: who may answer', () => {
     await expect(decide(admin, sent!.id, true)).rejects.toMatchObject({ code: 'failed-precondition' });
     await expect(signInByCode(email)).rejects.toBeTruthy();
   }, 20_000);
+});
+
+describe('the nightly job', () => {
+  const DAY = 24 * 3600 * 1000;
+
+  it('closes an invitation nobody answered: the inviter is told, the invited person hears nothing', async () => {
+    const inviter = await makeMember(address('inviter'));
+    const email = address('silent');
+    const { invitation: sent } = await invite(inviter, email);
+    // Not yet: 29 days in, it is still open.
+    await runMemberInvitationsNightlyForClub(cp, Date.now() + 29 * DAY);
+    expect((await invitation(sent!.id)).status).toBe('open');
+
+    const result = await runMemberInvitationsNightlyForClub(cp, Date.now() + 31 * DAY);
+    expect(result.expired).toBeGreaterThanOrEqual(1);
+    const closed = await invitation(sent!.id);
+    expect(closed.status).toBe('expired');
+    expect(closed.closedAt).toBeTruthy();
+    expect((await notificationsFor(inviter, 'member_invitation_closed')).some((x) => x.data.invitationId === sent!.id)).toBe(true);
+    expect(await emailsTo(email)).toHaveLength(1); // the invitation itself, nothing more
+  }, 20_000);
+
+  it('reminds admins at 7 and 21 days while an accepted invitation waits, once each, then closes it with the closing email', async () => {
+    const inviter = await makeMember(address('inviter'));
+    const email = address('waiting');
+    const { invitation: sent } = await invite(inviter, email);
+    const id = sent!.id;
+    const signedIn = await signInByCode(email);
+    await accept(id, signedIn.ticket!);
+    const acceptedMs = new Date((await invitation(id)).acceptedAt!).getTime();
+    const reminders = async () =>
+      (await notificationsFor(admin, 'member_invitation_waiting')).filter(
+        (x) => x.data.invitationId === id && x.title.includes('still waiting'),
+      ).length;
+
+    await runMemberInvitationsNightlyForClub(cp, acceptedMs + 6 * DAY);
+    expect(await reminders()).toBe(0);
+    await runMemberInvitationsNightlyForClub(cp, acceptedMs + 7 * DAY + 1000);
+    await runMemberInvitationsNightlyForClub(cp, acceptedMs + 8 * DAY);
+    expect(await reminders()).toBe(1);
+    await runMemberInvitationsNightlyForClub(cp, acceptedMs + 21 * DAY + 1000);
+    await runMemberInvitationsNightlyForClub(cp, acceptedMs + 22 * DAY);
+    expect(await reminders()).toBe(2);
+    // Admins are reminded; the person who accepted is never chased.
+    expect((await emailsTo(email)).filter((e) => !e.text.includes('sign-in code'))).toHaveLength(1);
+
+    // Acceptance restarted the 30 days; at their end it closes like a decline.
+    await runMemberInvitationsNightlyForClub(cp, acceptedMs + 30 * DAY + 1000);
+    expect((await invitation(id)).status).toBe('expired');
+    expect((await emailsTo(email)).filter((e) => e.text.includes('did not confirm your membership'))).toHaveLength(1);
+    expect((await notificationsFor(inviter, 'member_invitation_closed')).some((x) => x.data.invitationId === id)).toBe(true);
+    await expect(auth.getUserByEmail(email)).rejects.toBeTruthy();
+  }, 40_000);
+
+  it('does not remind about one an admin has already approved', async () => {
+    const inviter = await makeMember(address('inviter'));
+    const { invitation: sent } = await invite(inviter, address('approved-first'));
+    await decide(admin, sent!.id, true);
+    const result = await runMemberInvitationsNightlyForClub(cp, Date.now() + 10 * DAY);
+    expect((await invitation(sent!.id)).adminRemindersSent).toBeUndefined();
+    expect(result.expired).toBe(0);
+  }, 20_000);
+
+  it('scrubs a closed invitation 30 days on: no name, no address, no details; inviter and outcome stay', async () => {
+    const inviter = await makeMember(address('inviter'));
+    const email = address('scrub');
+    const { invitation: sent } = await invite(inviter, email);
+    const id = sent!.id;
+    const signedIn = await signInByCode(email);
+    await accept(id, signedIn.ticket!, { phone: '021 555 0100' });
+    await decide(admin, id, false);
+    const closedMs = new Date((await invitation(id)).closedAt!).getTime();
+
+    await runMemberInvitationsNightlyForClub(cp, closedMs + 29 * DAY);
+    expect((await invitation(id)).emailLower).toBe(email);
+
+    const result = await runMemberInvitationsNightlyForClub(cp, closedMs + 30 * DAY + 1000);
+    expect(result.scrubbed).toBeGreaterThanOrEqual(1);
+    const scrubbed = await invitation(id);
+    expect(scrubbed).toMatchObject({ emailLower: '', firstName: '', lastName: '', status: 'declinedByAdmin', inviterMemberIds: [inviter] });
+    expect(scrubbed.emailHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(scrubbed.scrubbedAt).toBeTruthy();
+    expect(JSON.stringify(scrubbed)).not.toContain(email);
+    expect((await db.doc(cp.memberInvitationDetails(id)).get()).exists).toBe(false);
+
+    // A second pass leaves it alone.
+    const again = await runMemberInvitationsNightlyForClub(cp, closedMs + 40 * DAY);
+    expect((await invitation(id)).scrubbedAt).toBe(scrubbed.scrubbedAt);
+    expect(again.expired).toBe(0);
+  }, 30_000);
+
+  it('deletes tickets that have run out, across every club', async () => {
+    const inviter = await makeMember(address('inviter'));
+    const email = address('ticket');
+    await invite(inviter, email);
+    await signInByCode(email);
+    const before = await db.collection(paths.memberInvitationTickets()).where('emailLower', '==', email).get();
+    expect(before.size).toBe(1);
+    await runMemberInvitationsNightly(Date.now() + 3600 * 1000);
+    const after = await db.collection(paths.memberInvitationTickets()).where('emailLower', '==', email).get();
+    expect(after.size).toBe(0);
+  }, 30_000);
 });
