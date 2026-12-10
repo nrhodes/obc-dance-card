@@ -2300,6 +2300,8 @@ both have happened they have no account, cannot sign in, and can see nothing.
 | Can the inviter book them before they have joined? | Yes (Neil, 2026-12-11). When the dialog is opened from a session's partner picker it offers "Book them as my partner for this session". That makes an ordinary visitor (§12) with the same name and email and books them, exactly as "Add a visitor" does today. | The inviter usually wants a partner for a particular session, not a roster entry. |
 | Who hears about an admin's decline? | The inviter always; the invitee **only if they had accepted** (Neil, 2026-12-11). | Someone who accepted should not be left waiting for an answer that will not come. Someone who ignored the invitation should not get a second email about it. |
 | Two members invite the same person? | One invitation, several inviters (Neil asked, 2026-12-11). The second member is told "Pat has already been invited—we've added your name" and is added to the invitation. No second email goes out. Each inviter sees it under "People you've invited" and is told when the person joins or is declined; the admin sees every inviter's name. Withdrawing removes only that inviter; the invitation closes when the last one withdraws. | The invitee must never get two emails for one club, and two members vouching is useful evidence for the admin. |
+| Invited by more than one club at once? | One code answers all of them (Neil, 2026-12-11). After the code the person sees each club's invitation as its own card, with its own Accept / "I'm not a member", and answers them separately. Each club still sends its own invitation email. | The clubs know nothing of each other's invitations, and membership is decided club by club. |
+| Accepted, but no admin decides? | Acceptance restarts the 30 days. Admins are told at once, and reminded (in app and digest) after 7 and 21 days while it waits. If it is still undecided at 30 days it closes exactly like a decline: every inviter is notified and the invitee gets the closing email. | Neil, 2026-12-11. Nobody who accepted is left waiting without an answer. |
 | What address does the email give? | The club's own web address (`Club.hostnames[0]`) when it has one; otherwise the platform's address followed by `/c/{clubId}`. Never a hard-coded domain. Invitations cannot be turned on until one of the two is set. | Neil, 2026-12-11. The examples below show `bridgeprogramme.nz/c/orewa` only as a stand-in. |
 | Grade? | The invitee picks Junior / Intermediate / Open / Not sure and may give their NZ Bridge computer number. The admin confirms or changes the grade when approving. No automatic lookup (see below). | |
 
@@ -2408,12 +2410,14 @@ is a mistake, please talk to the club." (not sent to a suppressed address).
     phone?, grade, nzbNumber? }`, `approved?: { by, grade }`, `existingUid?`
     (set when the address already belongs to a person). Readable by the club's
     admins only; written by functions.
-  - `memberInvitationTickets/{ticketHash}`: `clubId`, `invitationId`,
-    `expiresAt`. No client reads it at all.
+  - `memberInvitationTickets/{ticketHash}`: `emailLower`, `expiresAt`. No
+    client reads it at all.
 - `Member.nzbNumber?` (new, optional) and `Club.memberInvites?`.
 - `emailSuppressions/{sha256(emailLower)}`: platform-wide "don't email me
   again". Checked before any invitation email; person-level; functions only.
-- An invitation that is never accepted expires after 30 days. Closed invitations
+- An invitation that is never accepted expires after 30 days; one that is
+  accepted and never decided closes 30 days after the acceptance (see
+  Decisions). Closed invitations
   keep name and email for 30 days (so an admin can see what happened), then are
   scrubbed to the email hash, inviter and outcome.
 
@@ -2432,15 +2436,20 @@ is a mistake, please talk to the club." (not sent to a suppressed address).
   admins as a reactivation.
 - `withdrawMemberInvitation({ clubId, invitationId })` — the inviter or an admin.
 - `decideMemberInvitation({ clubId, invitationId, approve, grade? })` — admin.
-- `respondToMemberInvitation(...)` — the invitee: with a `ticket` when not
-  signed in, or signed in (existing person) with `clubId` + `invitationId`.
+- `respondToMemberInvitation(...)` — the invitee: `clubId` + `invitationId`,
+  with a `ticket` when not signed in, or signed in (existing person).
   `{ accept, firstName, lastName, phone?, grade, nzbNumber?, stopEmails? }`.
 - `requestLoginCode` / `verifyLoginCode` — extended, not replaced. An address
   with an open invitation and no membership is sent a code like anyone else
   (same response, same timing, so the form still does not reveal who is known).
-  `verifyLoginCode` then returns `{ invitation: { ticket, clubName, inviterName,
-  firstName, lastName } }` instead of a sign-in token. The ticket is random,
-  stored hashed, single-use, valid 15 minutes.
+  `verifyLoginCode` then returns `{ ticket, invitations: [{ clubId,
+  invitationId, clubName, inviterNames, firstName, lastName, state }] }`
+  instead of a sign-in token: one entry for every club with an open invitation
+  to that address, `state` being `toAnswer` or `waitingForClub` (already
+  accepted, so the screen says "waiting for the club to confirm" and offers
+  nothing to do). The ticket is random, stored hashed, valid 15 minutes, and
+  covers the address rather than one invitation; each invitation can be
+  answered once with it.
 - **Joining** runs in one transaction when `accepted` and `approved` are both
   present: `provisionMember` (the code path "Add member" and the import already
   use: Auth user, `userPrivate`, member record, `users/{uid}.clubIds`), or for an
@@ -2451,7 +2460,8 @@ is a mistake, please talk to the club." (not sent to a suppressed address).
   member pairing: the new member has accepted nothing yet (invariant I2);
   audit entries `member_invited` / `member_invitation_approved`; notify the
   inviter; email the new member.
-- A nightly job expires and scrubs.
+- A nightly job expires and scrubs, and sends the 7- and 21-day reminders to
+  admins for accepted invitations still waiting.
 
 ##### Abuse, privacy and law
 
@@ -2513,6 +2523,8 @@ is a mistake, please talk to the club." (not sent to a suppressed address).
 - **Booking before they have joined:** in the first build (see Decisions).
 - **Who hears about a decline:** the inviter always, the invitee only if they
   had accepted (see Decisions).
+- **Several clubs inviting the same person** and **an accepted invitation no
+  admin decides** (see Decisions).
 - **Two members inviting the same person**, **the address in the email** and
   **what an inviter may read** (see Decisions and Data).
 - **Admin-first clubs** (no email until an admin has approved): not in the first
