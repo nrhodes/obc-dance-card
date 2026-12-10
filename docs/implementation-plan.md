@@ -2298,7 +2298,9 @@ both have happened they have no account, cannot sign in, and can see nothing.
 | Who approves? | Any admin of that club. | A separate "membership secretary" role is not worth it yet. |
 | Phone number? | Not needed. The invitee may add their own at acceptance (optional), told that club members will see it. | The directory already tolerates a blank phone; a number supplied by a third party is the wrong source. |
 | Can the inviter book them before they have joined? | Yes (Neil, 2026-12-11). When the dialog is opened from a session's partner picker it offers "Book them as my partner for this session". That makes an ordinary visitor (§12) with the same name and email and books them, exactly as "Add a visitor" does today. | The inviter usually wants a partner for a particular session, not a roster entry. |
-| Who hears about an admin's decline? | Both the inviter and the invitee (Neil, 2026-12-11). | Someone who accepted should not be left waiting for an answer that will not come. |
+| Who hears about an admin's decline? | The inviter always; the invitee **only if they had accepted** (Neil, 2026-12-11). | Someone who accepted should not be left waiting for an answer that will not come. Someone who ignored the invitation should not get a second email about it. |
+| Two members invite the same person? | One invitation, several inviters (Neil asked, 2026-12-11). The second member is told "Pat has already been invited—we've added your name" and is added to the invitation. No second email goes out. Each inviter sees it under "People you've invited" and is told when the person joins or is declined; the admin sees every inviter's name. Withdrawing removes only that inviter; the invitation closes when the last one withdraws. | The invitee must never get two emails for one club, and two members vouching is useful evidence for the admin. |
+| What address does the email give? | The club's own web address (`Club.hostnames[0]`) when it has one; otherwise the platform's address followed by `/c/{clubId}`. Never a hard-coded domain. Invitations cannot be turned on until one of the two is set. | Neil, 2026-12-11. The examples below show `bridgeprogramme.nz/c/orewa` only as a stand-in. |
 | Grade? | The invitee picks Junior / Intermediate / Open / Not sure and may give their NZ Bridge computer number. The admin confirms or changes the grade when approving. No automatic lookup (see below). | |
 
 ##### What each person sees
@@ -2328,7 +2330,7 @@ People you've invited
 The same dialog opens from "Can't find them? Invite them" under an empty result
 in the partner picker and the Members search. Answers the inviter can get:
 "Invitation sent", "Pat is already a member" (the directory shows this anyway),
-"Pat has already been invited", or a daily-limit message. The answer never
+"Pat has already been invited—we've added your name" (see Decisions), or a daily-limit message. The answer never
 reveals whether the address belongs to a member of some *other* club. When the
 person becomes a member the inviter is notified: "Pat Partner has joined—you
 can now invite them to play."
@@ -2384,21 +2386,30 @@ Waiting to join (2)
 ```
 
 Approve on a not-yet-accepted invitation means "yes, this is a member": it
-completes the moment they accept. Decline closes it and tells both people: the
-inviter is notified "the club did not confirm Pat Partner as a member", and the
-invitee gets one short email, "Orewa Bridge Club did not confirm your
+completes the moment they accept. Decline closes it and notifies every inviter
+"the club did not confirm Pat Partner as a member". An invitee who had already
+accepted gets one short email (one who had not hears nothing), "Orewa Bridge Club did not confirm your
 membership, so your invitation to Bridge Programme is closed. If you think this
 is a mistake, please talk to the club." (not sent to a suppressed address).
 
 ##### Data
 
-- `clubs/{clubId}/memberInvitations/{id}`: `emailLower`, `firstName`, `lastName`,
-  `invitedByMemberId`, `status` (`open` \| `joined` \| `declinedByInvitee` \|
-  `declinedByAdmin` \| `withdrawn` \| `expired`), `accepted?: { at, firstName,
-  lastName, phone?, grade, nzbNumber? }`, `approved?: { by, at, grade }`,
-  `existingUid?` (set when the address already belongs to a person),
-  `ticketHash?`/`ticketExpiresAt?`, `expiresAt`, timestamps. Readable by the
-  club's admins and by the inviter (own invitations only); written by functions.
+- The invitation is split in three so that **an inviter never sees what the
+  invitee told the club** (review, 2026-12-11):
+  - `clubs/{clubId}/memberInvitations/{id}`: what the inviter typed and how it
+    stands. `emailLower`, `firstName`, `lastName`, `inviterMemberIds` (one or
+    more; the first is the original inviter), `status` (`open` \| `joined` \|
+    `declinedByInvitee` \| `declinedByAdmin` \| `withdrawn` \| `expired`),
+    `acceptedAt?`, `approvedAt?`, `bookedSessionId?`, `expiresAt`, timestamps.
+    Readable by the club's admins and by a member listed in
+    `inviterMemberIds`; written by functions.
+  - `clubs/{clubId}/memberInvitations/{id}/private/details`: what the invitee
+    supplied and what the admin decided. `accepted?: { firstName, lastName,
+    phone?, grade, nzbNumber? }`, `approved?: { by, grade }`, `existingUid?`
+    (set when the address already belongs to a person). Readable by the club's
+    admins only; written by functions.
+  - `memberInvitationTickets/{ticketHash}`: `clubId`, `invitationId`,
+    `expiresAt`. No client reads it at all.
 - `Member.nzbNumber?` (new, optional) and `Club.memberInvites?`.
 - `emailSuppressions/{sha256(emailLower)}`: platform-wide "don't email me
   again". Checked before any invitation email; person-level; functions only.
@@ -2444,9 +2455,10 @@ is a mistake, please talk to the club." (not sent to a suppressed address).
 
 ##### Abuse, privacy and law
 
-- **Unsolicited email** (Unsolicited Electronic Messages Act 2007): at most two
-  emails per invitation (the invitation, then its outcome: "you're in" or the
-  club's decline), no reminders, a working way to stop them (the suppression list),
+- **Unsolicited email** (Unsolicited Electronic Messages Act 2007): one
+  unsolicited email per person per club (the invitation, however many members
+  invite them); anything after it goes only to someone who accepted ("you're
+  in", or the club's decline). No reminders, a working way to stop them (the suppression list),
   and the sender is identified (the inviter by name, the club, the product).
 - **Limits:** 5 invitations per member per day, 20 open per member, one open
   invitation per address per club; the existing per-address and per-IP code
@@ -2499,7 +2511,10 @@ is a mistake, please talk to the club." (not sent to a suppressed address).
 ##### Settled with Neil, 2026-12-11
 
 - **Booking before they have joined:** in the first build (see Decisions).
-- **Who hears about a decline:** both (see Decisions).
+- **Who hears about a decline:** the inviter always, the invitee only if they
+  had accepted (see Decisions).
+- **Two members inviting the same person**, **the address in the email** and
+  **what an inviter may read** (see Decisions and Data).
 - **Admin-first clubs** (no email until an admin has approved): not in the first
   build. It is a third setting value (`'approvalFirst'`), added if a club asks.
 - **Limits and expiry:** 5 a day, 20 open, 30 days, as designed.
