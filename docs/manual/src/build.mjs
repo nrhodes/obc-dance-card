@@ -79,7 +79,8 @@ function assemble(body, pageOf) {
   return `<!doctype html><html lang="en-NZ"><head><meta charset="utf-8"><title>OBC Dance Card — User Manual</title><style>${css}</style></head><body>${body.replace('<!--TOC-->', toc)}</body></html>`;
 }
 
-const browser = await chromium.launch();
+// CHROMIUM_PATH uses an installed Chromium when Playwright's own browser is not downloaded.
+const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
 async function render(html, file) {
   const htmlPath = path.join(HERE, 'manual.html');
   fs.writeFileSync(htmlPath, html);

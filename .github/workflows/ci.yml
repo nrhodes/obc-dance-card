@@ -531,3 +531,15 @@ jobs:
         # job (and notifies) if the site, the version or the functions are not
         # actually live. No automatic rollback: re-dispatch with deploy_ref.
         run: node scripts/post-deploy-smoke.mjs --project "$FIREBASE_PROJECT" --expect-sha "$(git rev-parse HEAD)"
+
+      - name: Post-deploy smoke test (public address)
+        # Members use the custom domain, not <project>.web.app. It is the
+        # address the functions hand out (WEB_APP_BASE_URL), so read it from
+        # the same file; skipped for a project that has no custom domain.
+        run: |
+          base=$(grep -E '^WEB_APP_BASE_URL=' "firebase/functions/.env.$FIREBASE_PROJECT" | cut -d= -f2-)
+          if [ -z "$base" ] || [ "$base" = "https://$FIREBASE_PROJECT.web.app" ]; then
+            echo "No custom domain for $FIREBASE_PROJECT; nothing more to check."
+            exit 0
+          fi
+          node scripts/post-deploy-smoke.mjs --project "$FIREBASE_PROJECT" --base-url "$base" --expect-sha "$(git rev-parse HEAD)"
