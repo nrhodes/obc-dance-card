@@ -2297,6 +2297,8 @@ both have happened they have no account, cannot sign in, and can see nothing.
 | Which comes first, acceptance or approval? | Either. The email goes out at once; an admin may approve or decline before or after the person accepts. | Waiting for an admin before emailing would stall the common case; an admin who knows the member can approve at once so acceptance completes it. |
 | Who approves? | Any admin of that club. | A separate "membership secretary" role is not worth it yet. |
 | Phone number? | Not needed. The invitee may add their own at acceptance (optional), told that club members will see it. | The directory already tolerates a blank phone; a number supplied by a third party is the wrong source. |
+| Can the inviter book them before they have joined? | Yes (Neil, 2026-12-11). When the dialog is opened from a session's partner picker it offers "Book them as my partner for this session". That makes an ordinary visitor (§12) with the same name and email and books them, exactly as "Add a visitor" does today. | The inviter usually wants a partner for a particular session, not a roster entry. |
+| Who hears about an admin's decline? | Both the inviter and the invitee (Neil, 2026-12-11). | Someone who accepted should not be left waiting for an answer that will not come. |
 | Grade? | The invitee picks Junior / Intermediate / Open / Not sure and may give their NZ Bridge computer number. The admin confirms or changes the grade when approving. No automatic lookup (see below). | |
 
 ##### What each person sees
@@ -2382,8 +2384,11 @@ Waiting to join (2)
 ```
 
 Approve on a not-yet-accepted invitation means "yes, this is a member": it
-completes the moment they accept. Decline closes it, tells the inviter "the club
-did not confirm Pat Partner as a member" and sends the invitee nothing.
+completes the moment they accept. Decline closes it and tells both people: the
+inviter is notified "the club did not confirm Pat Partner as a member", and the
+invitee gets one short email, "Orewa Bridge Club did not confirm your
+membership, so your invitation to Bridge Programme is closed. If you think this
+is a mistake, please talk to the club." (not sent to a suppressed address).
 
 ##### Data
 
@@ -2403,7 +2408,12 @@ did not confirm Pat Partner as a member" and sends the invitee nothing.
 
 ##### Callables (all in `shared/` first, as usual)
 
-- `inviteMember({ clubId, firstName, lastName, email })` — active member. Checks
+- `inviteMember({ clubId, firstName, lastName, email, bookSessionId? })` — active
+  member. With `bookSessionId` it also creates the visitor and books them, by
+  the existing visitor booking code and under its rules (a full session, a
+  locked session or an inviter who is already booked refuses the booking and
+  still sends the invitation). The invitation email then adds one line: "Pat
+  has put you down as their partner on Tuesday 12 January." Checks
   the club has invitations on, the address is not already an active member or an
   open invitation here, the suppression list and the limits; writes the
   invitation; emails the invitee (or notifies them in-app if `existingUid`).
@@ -2423,16 +2433,20 @@ did not confirm Pat Partner as a member" and sends the invitee nothing.
 - **Joining** runs in one transaction when `accepted` and `approved` are both
   present: `provisionMember` (the code path "Add member" and the import already
   use: Auth user, `userPrivate`, member record, `users/{uid}.clubIds`), or for an
-  existing person just the membership; then `promoteVisitorsForNewMember`, so
-  any sessions the inviter booked with them as a visitor become real pairings;
+  existing person just the membership; then `promoteVisitorsForNewMember`, which
+  (as on import, §12.5) leaves a session the inviter booked with them as a
+  visitor exactly as it is and tells the inviter "Pat has joined—invite them so
+  it appears on their card". It does **not** turn the visitor booking into a
+  member pairing: the new member has accepted nothing yet (invariant I2);
   audit entries `member_invited` / `member_invitation_approved`; notify the
   inviter; email the new member.
 - A nightly job expires and scrubs.
 
 ##### Abuse, privacy and law
 
-- **Unsolicited email** (Unsolicited Electronic Messages Act 2007): one email per
-  invitation, no reminders, a working way to stop them (the suppression list),
+- **Unsolicited email** (Unsolicited Electronic Messages Act 2007): at most two
+  emails per invitation (the invitation, then its outcome: "you're in" or the
+  club's decline), no reminders, a working way to stop them (the suppression list),
   and the sender is identified (the inviter by name, the club, the product).
 - **Limits:** 5 invitations per member per day, 20 open per member, one open
   invitation per address per club; the existing per-address and per-IP code
@@ -2482,17 +2496,13 @@ did not confirm Pat Partner as a member" and sends the invitee nothing.
 4. Expiry and scrubbing job; privacy page; manual and runbook.
 5. iOS: the inviter's dialog and list (admins approve on the web).
 
-##### Open questions for Neil
+##### Settled with Neil, 2026-12-11
 
-- **Booking before they have joined.** Should "Invite a member" also offer "and
-  book them as my partner for this session" (as a visitor until they join)? The
-  linking already exists; it is left out of the first build to keep it small.
-- **Admin-first clubs.** Some committees may want no email sent until an admin
-  has approved. That is a third setting value (`'approvalFirst'`), easy to add
-  later; not in the first build.
-- **Who hears about a decline.** The design tells the inviter and not the
-  invitee. Confirm that is the right way round.
-- **Limits and expiry** (5 a day, 20 open, 30 days) are first guesses.
+- **Booking before they have joined:** in the first build (see Decisions).
+- **Who hears about a decline:** both (see Decisions).
+- **Admin-first clubs** (no email until an admin has approved): not in the first
+  build. It is a third setting value (`'approvalFirst'`), added if a club asks.
+- **Limits and expiry:** 5 a day, 20 open, 30 days, as designed.
 
 ### Cross-cutting notes for the backlog
 
