@@ -97,6 +97,30 @@ final class ModelDecodingTests: XCTestCase {
 
     // MARK: - Member / MemberPrivate
 
+    // Plan §21 B15.1: an invited address that is not a member yet gets no
+    // token. The app must decode that and say where to go, not fail.
+    func testVerifyLoginCodeResultDecodesAnInvitationWithoutAToken() throws {
+        let json = """
+        {"ticket":"abc","invitations":[{"clubId":"c1","invitationId":"i1","clubName":"Test Bridge Club",
+          "webAddress":"example.nz/c/c1","inviterNames":["Alex Smith"],"firstName":"Pat","lastName":"Jones","state":"toAnswer"}]}
+        """
+        let result = try JSONDecoder().decode(VerifyLoginCodeResult.self, from: Data(json.utf8))
+        XCTAssertNil(result.token)
+        let offer = try XCTUnwrap(result.invitations?.first)
+        XCTAssertEqual(offer.clubName, "Test Bridge Club")
+        XCTAssertEqual(offer.webURL?.absoluteString, "https://example.nz/c/c1")
+        XCTAssertEqual(
+            FinishInBrowserSections.message(for: offer, email: "pat@example.org"),
+            "You've been invited to join Test Bridge Club. To accept, open example.nz/c/c1 in your browser and sign in with pat@example.org."
+        )
+    }
+
+    func testVerifyLoginCodeResultStillDecodesAPlainToken() throws {
+        let result = try JSONDecoder().decode(VerifyLoginCodeResult.self, from: Data(#"{"token":"t"}"#.utf8))
+        XCTAssertEqual(result.token, "t")
+        XCTAssertNil(result.invitations)
+    }
+
     func testMemberDecodes() throws {
         let member = try decode(Member.self, """
         { "id": "member-a", "firstName": "Jane", "lastName": "Doe", "phone": "09 555 1234",

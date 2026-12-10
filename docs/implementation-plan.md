@@ -2543,8 +2543,10 @@ text above, each on purpose:*
 *Steps 2, 3 and 5 followed the same day: the web screens for members, admins
 and the invited person, the nightly job (`memberInvitationsNightly`, 03:45 NZ),
 the privacy page, manual and runbook. A scrubbed invitation keeps `emailHash`
-and has empty `emailLower`, `firstName` and `lastName`. Step 4 (iOS) is still to
-do, the uniform-timing test now covers an invited address. No club has the setting on.*
+and has empty `emailLower`, `firstName` and `lastName`. The
+uniform-timing test covers an invited address. Step 4 followed: the iOS app
+shows "finish in your browser" in place of an error. That completes the first
+build. No club has the setting on.*
 
 **First build**
 

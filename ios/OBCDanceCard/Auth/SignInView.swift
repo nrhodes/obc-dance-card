@@ -166,6 +166,15 @@ struct EmailCodeSections: View {
     }
 
     var body: some View {
+        if let invitations = flow.invitations {
+            FinishInBrowserSections(email: email, invitations: invitations, onUseDifferentEmail: onUseDifferentEmail)
+        } else {
+            codeEntry
+        }
+    }
+
+    @ViewBuilder
+    private var codeEntry: some View {
         // Modifiers go on rows, not on the `Section`: a List applies a
         // Section's modifiers to every row, so `.task` would fire per row.
         Section {
@@ -230,5 +239,45 @@ struct EmailCodeSections: View {
         } catch {
             signInError = ErrorMapper.genericMessage(error)
         }
+    }
+}
+
+/// Shown in place of an error when the code was right but the address is not
+/// a member yet: it has been invited to join a club, and that is finished on
+/// the website (plan §21 B15.1, iOS first build). No form here on purpose.
+struct FinishInBrowserSections: View {
+    let email: String
+    let invitations: [MemberInvitationOffer]
+    let onUseDifferentEmail: () -> Void
+
+    var body: some View {
+        ForEach(invitations) { offer in
+            Section {
+                Text(Self.message(for: offer, email: email))
+                    .font(.body)
+                if let url = offer.webURL {
+                    Link(destination: url) {
+                        Text("Open in browser").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .accessibilityLabel("Open \(offer.clubName) in your browser")
+                }
+            }
+        }
+
+        Section {
+            Text("Once the club has confirmed you, sign in here with the same email address.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            Button("Use a different email", action: onUseDifferentEmail)
+        }
+    }
+
+    static func message(for offer: MemberInvitationOffer, email: String) -> String {
+        guard let webAddress = offer.webAddress, !webAddress.isEmpty else {
+            return "You've been invited to join \(offer.clubName). To accept, open the club's page in your browser and sign in with \(email)."
+        }
+        return "You've been invited to join \(offer.clubName). To accept, open \(webAddress) in your browser and sign in with \(email)."
     }
 }

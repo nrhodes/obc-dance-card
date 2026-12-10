@@ -80,11 +80,12 @@ final class EmulatorSignInTests: XCTestCase {
 
         // 3. Exchange it for a custom token and sign in.
         let result = try await Api.verifyLoginCode(email: memberEmail, code: code)
-        XCTAssertFalse(result.token.isEmpty)
+        let token = try XCTUnwrap(result.token)
+        XCTAssertFalse(token.isEmpty)
 
         let auth = AuthModel()
         auth.start()
-        try await auth.signIn(withCustomToken: result.token)
+        try await auth.signIn(withCustomToken: token)
 
         // 4. The session resolves to an *active* member, read from the
         //    member's own `members/{uid}` doc through the rules.
