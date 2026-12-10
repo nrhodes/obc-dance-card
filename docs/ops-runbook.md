@@ -364,7 +364,9 @@ without those two, the page loads but sign-in is refused. `WEB_APP_BASE_URL`
 in calendar links, and the deploy's second smoke test checks it.
 `obc-dance-card.web.app` keeps working: calendar subscriptions and home-screen
 installs made there are not affected, but a sign-in is per address, so a member
-who moves to the new address signs in once more. `bridgeprogramme.co.nz` and
+who moves to the new address signs in once more. The bare domain is
+left unclaimed by any club (the neutral front door); Orewa's members are given
+`bridgeprogramme.nz/c/orewa` (Neil, 2026-12-11), which is what the manual prints. `bridgeprogramme.co.nz` and
 `bridgeprogramme.com` only redirect to the main address.
 
 ## Test club (plan §21 B14)
