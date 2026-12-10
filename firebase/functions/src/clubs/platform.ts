@@ -39,7 +39,7 @@ import { FieldValue } from 'firebase-admin/firestore';
 import { auth, db } from '../lib/admin.js';
 import { audit } from '../lib/audit.js';
 import { callableOptions } from '../lib/callable.js';
-import { activeMembershipsOf, forgetClubCache, membershipsOf, userClubsWrite } from '../lib/clubs.js';
+import { activeMembershipsOf, clubClaimingHost, forgetClubCache, membershipsOf, userClubsWrite } from '../lib/clubs.js';
 import { requirePlatformAdmin } from '../lib/context.js';
 import { parseInput } from '../lib/parseInput.js';
 import { provisionMember } from '../admin/provisionMember.js';
@@ -146,6 +146,18 @@ export async function updateClubHandler(req: CallableRequest<UpdateClubInput>): 
   if (patch.address !== undefined && (patch.address || undefined) !== current.address) {
     changes.address = patch.address ? patch.address : FieldValue.delete();
     fields.push('address');
+  }
+  if (patch.hostnames !== undefined) {
+    const next = [...new Set(patch.hostnames ?? [])].sort();
+    const now = [...(current.hostnames ?? [])].sort();
+    if (next.join(' ') !== now.join(' ')) {
+      const taken = await clubClaimingHost(next, input.clubId);
+      if (taken) {
+        throw new HttpsError('failed-precondition', `${taken.name} already uses one of those web addresses.`);
+      }
+      changes.hostnames = next.length > 0 ? next : FieldValue.delete();
+      fields.push('hostnames');
+    }
   }
   const statusChanged = patch.status !== undefined && patch.status !== current.status;
   if (statusChanged) {

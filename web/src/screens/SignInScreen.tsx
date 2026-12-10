@@ -14,10 +14,43 @@ import { auth, toAppError } from '../firebase';
 import { EmailCodeStep } from '../auth/EmailCodeStep';
 import { mapPasswordSignInError } from '../auth/errors';
 import { resetSiteDataAndReload } from '../auth/resetSiteData';
+import { PRODUCT_NAME, type ClubFrontDoor } from '@obc/shared';
+import { useFrontDoorClub } from '../club/useFrontDoorClub';
 
 type Step = 'chooser' | 'code';
 
+/**
+ * Says what this is before asking anyone to sign in (Neil, 2026-12-10): the
+ * product's name, the club when the address, a link or this device says
+ * which, and a line about what the site is for.
+ */
+function FrontDoorHeader({ club }: { club: ClubFrontDoor | null }) {
+  return (
+    <header className="front-door">
+      {club ? (
+        <>
+          <p className="front-door-product">{PRODUCT_NAME}</p>
+          <h1>{club.name}</h1>
+          <p>
+            The online programme for {club.name}: book the sessions you want to play, find a partner, and keep your
+            bridge calendar in one place.
+          </p>
+        </>
+      ) : (
+        <>
+          <h1>{PRODUCT_NAME}</h1>
+          <p>
+            The online programme for bridge clubs: book the sessions you want to play, find a partner, and keep your
+            bridge calendar in one place.
+          </p>
+        </>
+      )}
+    </header>
+  );
+}
+
 export function SignInScreen() {
+  const club = useFrontDoorClub();
   const [step, setStep] = useState<Step>('chooser');
   const [email, setEmail] = useState('');
   const [showPasswordField, setShowPasswordField] = useState(false);
@@ -55,7 +88,8 @@ export function SignInScreen() {
   if (step === 'code') {
     return (
       <div className="card">
-        <h1>Enter your code</h1>
+        <FrontDoorHeader club={club} />
+        <h2>Enter your code</h2>
         <EmailCodeStep
           email={email.trim().toLowerCase()}
           onVerified={handleVerified}
@@ -70,7 +104,9 @@ export function SignInScreen() {
 
   return (
     <div className="card">
-      <h1>Sign in</h1>
+      <FrontDoorHeader club={club} />
+      <h2>Sign in</h2>
+      <p className="muted">Use the email address your club has for you.</p>
       <div className="field">
         <label htmlFor="signin-email">Email address</label>
         <input

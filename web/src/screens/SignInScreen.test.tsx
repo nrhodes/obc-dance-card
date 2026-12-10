@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
 import { SignInScreen } from './SignInScreen';
 
@@ -18,7 +18,11 @@ const verifyLoginCodeMock = vi.fn();
 const signInWithCustomTokenMock = vi.fn();
 const signInWithEmailAndPasswordMock = vi.fn();
 
+// Which club the server says this address (or a link) belongs to; none by default.
+const clubFrontDoorMock = vi.fn();
+
 vi.mock('../api', () => ({
+  clubFrontDoor: (...args: unknown[]) => clubFrontDoorMock(...args),
   requestLoginCode: (...args: unknown[]) => requestLoginCodeMock(...args),
   verifyLoginCode: (...args: unknown[]) => verifyLoginCodeMock(...args),
 }));
@@ -32,6 +36,13 @@ vi.mock('firebase/auth', () => ({
   signInWithCustomToken: (...args: unknown[]) => signInWithCustomTokenMock(...args),
   signInWithEmailAndPassword: (...args: unknown[]) => signInWithEmailAndPasswordMock(...args),
 }));
+
+beforeEach(() => {
+  clubFrontDoorMock.mockReset();
+  clubFrontDoorMock.mockResolvedValue({ club: null });
+  window.localStorage.clear();
+  window.sessionStorage.clear();
+});
 
 afterEach(() => {
   vi.useRealTimers();
@@ -236,5 +247,55 @@ describe('SignInScreen — password path', () => {
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toMatch(/don't match/);
     expect(alert.textContent).not.toContain('INVALID_PASSWORD');
+  });
+});
+
+describe('SignInScreen: says what the site is before asking anyone to sign in (plan §21 B14.9)', () => {
+  const orewa = { id: 'orewa', name: 'Orewa Bridge Club', shortName: 'Orewa' };
+
+  it('with no club known, names the product and what it is for', async () => {
+    render(<SignInScreen />, { wrapper: RouterWrapper });
+    expect(screen.getByRole('heading', { level: 1, name: 'Bridge Programme' })).toBeTruthy();
+    expect(screen.getByText(/online programme for bridge clubs/)).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: 'Sign in' })).toBeTruthy();
+    // The lookup sends the address the person is at, and no club id.
+    await act(async () => {});
+    expect(clubFrontDoorMock).toHaveBeenCalledWith({ host: window.location.host });
+  });
+
+  it('names the club whose address this is, under the product name, and remembers it', async () => {
+    clubFrontDoorMock.mockResolvedValue({ club: orewa });
+    render(<SignInScreen />, { wrapper: RouterWrapper });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Orewa Bridge Club' })).toBeTruthy();
+    expect(screen.getByText('Bridge Programme')).toBeTruthy();
+    expect(screen.getByText(/online programme for Orewa Bridge Club/)).toBeTruthy();
+    expect(JSON.parse(window.localStorage.getItem('obc:frontDoor')!)).toEqual(orewa);
+  });
+
+  it('asks for the club a /c/{club} link named', async () => {
+    window.sessionStorage.setItem('obc:linkedClub', 'ecbbc');
+    render(<SignInScreen />, { wrapper: RouterWrapper });
+    await act(async () => {});
+    expect(clubFrontDoorMock).toHaveBeenCalledWith({ clubId: 'ecbbc', host: window.location.host });
+  });
+
+  it('shows the club last used on this device at once, and keeps it when the lookup fails or finds nothing', async () => {
+    window.localStorage.setItem('obc:frontDoor', JSON.stringify(orewa));
+    clubFrontDoorMock.mockRejectedValue({ code: 'unavailable' });
+    render(<SignInScreen />, { wrapper: RouterWrapper });
+    expect(screen.getByRole('heading', { level: 1, name: 'Orewa Bridge Club' })).toBeTruthy();
+    await act(async () => {});
+    expect(screen.getByRole('heading', { level: 1, name: 'Orewa Bridge Club' })).toBeTruthy();
+  });
+
+  it('keeps the header on the code step', async () => {
+    clubFrontDoorMock.mockResolvedValue({ club: orewa });
+    requestLoginCodeMock.mockResolvedValue({ ok: true });
+    const user = userEvent.setup();
+    render(<SignInScreen />, { wrapper: RouterWrapper });
+    await user.type(screen.getByLabelText('Email address'), 'jane@example.org');
+    await user.click(screen.getByRole('button', { name: 'Email me a code' }));
+    expect(await screen.findByRole('heading', { level: 2, name: 'Enter your code' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: 'Orewa Bridge Club' })).toBeTruthy();
   });
 });
