@@ -49,6 +49,26 @@ async function activeClubIds(): Promise<ClubId[]> {
 }
 
 /**
+ * The active club a sign-in page should name: the one with this id, else the
+ * one that lists this host among its own addresses. `undefined` when neither
+ * matches, or the club is suspended.
+ */
+export async function frontDoorClub(by: { clubId?: ClubId; host?: string }): Promise<Club | undefined> {
+  const active = (await loadClubs()).filter((c) => c.status === 'active');
+  if (by.clubId) {
+    const named = active.find((c) => c.id === by.clubId);
+    if (named) return named;
+  }
+  return by.host ? active.find((c) => c.hostnames?.includes(by.host!)) : undefined;
+}
+
+/** The club, other than `exceptClubId`, that already claims one of these hosts. */
+export async function clubClaimingHost(hosts: readonly string[], exceptClubId: ClubId): Promise<Club | undefined> {
+  clubsCache = undefined; // a claim made a moment ago must be seen
+  return (await loadClubs()).find((c) => c.id !== exceptClubId && c.hostnames?.some((h) => hosts.includes(h)));
+}
+
+/**
  * A club's own record — for its name in anything a person reads (emails,
  * notifications, the calendar feed). Never spell a club's name in code.
  */

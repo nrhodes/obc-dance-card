@@ -23,6 +23,7 @@ import { doc, getDoc, onSnapshot } from 'firebase/firestore';
 import { clubPaths, paths, type Club, type ClubId, type UserDoc } from '@obc/shared';
 import { setCurrentClubId, setHiddenClubs } from '../api';
 import { auth, db } from '../firebase';
+import { rememberFrontDoor } from './frontDoor';
 import { ClubContext, ClubsContext, type ClubsState } from './ClubContext';
 import {
   chooseClub,
@@ -111,6 +112,12 @@ export function ClubProvider({ children }: { children: ReactNode }) {
       cancelled = true;
     };
   }, [clubIdsKey]);
+
+  // The sign-in page names the club last used on this device (plan §21 B14.9).
+  const currentLabel = uid ? labels[currentClubId] : undefined;
+  useEffect(() => {
+    if (currentLabel) rememberFrontDoor({ id: currentClubId, ...currentLabel });
+  }, [currentClubId, currentLabel]);
 
   const cp = useMemo(() => {
     // Set while rendering, not in an effect: children may issue a callable
