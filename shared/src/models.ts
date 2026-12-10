@@ -29,6 +29,8 @@ import type {
   Weekday,
   ClubStatus,
   PlatformAuditAction,
+  MemberInvitationStatus,
+  MemberInvitesMode,
 } from './enums.js';
 import type { EmailLower, Id, IsoDate, IsoDateTime, Timestamps, TimeOfDay } from './primitives.js';
 
@@ -67,6 +69,12 @@ export interface Member extends Timestamps {
   active: boolean;
   /** Set when this member was created/updated by a CSV import. */
   lastImportId?: Id;
+  /**
+   * NZ Bridge computer number, when the member gave one on joining by
+   * invitation (plan §21 B15.1). Kept so a yearly re-grade can be done from
+   * NZ Bridge's own file. Optional; digits only.
+   */
+  nzbNumber?: string;
   /** Set by `deactivateMember`; `eraseMember`'s 30-day wait is measured from here. */
   deactivatedAt?: IsoDateTime;
   /** Set by `eraseMember`, once PII has been scrubbed (§8.1 "Privacy law"). */
@@ -140,6 +148,11 @@ export interface Club extends Timestamps {
    * after this. Absent on a club created natively.
    */
   migratedFromLegacyAt?: IsoDateTime;
+  /**
+   * Whether members may invite other members (plan §21 B15.1). Absent means
+   * `'off'`. Set by one of the club's admins (`setMemberInvites`).
+   */
+  memberInvites?: MemberInvitesMode;
 }
 
 /**
@@ -574,4 +587,89 @@ export interface IntegrityRun {
   checkedTeams: number;
   violations: IntegrityViolation[];
   repaired: number;
+}
+
+/* -------------------------------------------------------------------------- */
+/* clubs/{clubId}/memberInvitations/{id} (plan §21 B15.1)                      */
+/* -------------------------------------------------------------------------- */
+
+/**
+ * An invitation to join the club: what an inviter typed and how it stands.
+ * Readable by the club's admins and by the members in `inviterMemberIds`, so
+ * it holds NOTHING the invitee supplied: that is `MemberInvitationDetails`.
+ *
+ * The person becomes a member when, and only when, `acceptedAt` and
+ * `approvedAt` are both set, in either order.
+ */
+export interface MemberInvitation extends Timestamps {
+  id: Id;
+  emailLower: EmailLower;
+  /** As the first inviter typed them. */
+  firstName: string;
+  lastName: string;
+  /** Everyone who has invited this person; the first is the original inviter. Never empty while `open`. */
+  inviterMemberIds: Id[];
+  status: MemberInvitationStatus;
+  /** Set when the invitee accepted (their details are in `MemberInvitationDetails`). */
+  acceptedAt?: IsoDateTime;
+  /** Set when an admin approved. */
+  approvedAt?: IsoDateTime;
+  /** The session the first inviter booked the person for as a visitor, if any. */
+  bookedSessionId?: Id;
+  /**
+   * When an `open` invitation lapses: 30 days after it was sent, restarted
+   * to 30 days after acceptance. Readers treat an open invitation past this
+   * as expired even before the nightly job says so.
+   */
+  expiresAt: IsoDateTime;
+  /** Set when `status` left `open`. */
+  closedAt?: IsoDateTime;
+  /** Set on `joined`: the new member's id. */
+  memberId?: Id;
+  /** Set once the 7-day and 21-day reminders to admins have gone, so each goes once. */
+  adminRemindersSent?: number;
+  /** Set once name and email have been scrubbed from a closed invitation. */
+  scrubbedAt?: IsoDateTime;
+}
+
+/**
+ * `clubs/{clubId}/memberInvitations/{id}/private/details` — what the invitee
+ * told the club and what the admin decided. The club's admins only; an
+ * inviter must never see it.
+ */
+export interface MemberInvitationDetails {
+  id: Id;
+  accepted?: {
+    firstName: string;
+    lastName: string;
+    phone?: string;
+    grade: MemberGrade;
+    nzbNumber?: string;
+  };
+  approved?: {
+    by: Id;
+    /** The grade the admin set; absent when they approved before the person had accepted. */
+    grade?: MemberGrade;
+  };
+  /** Set when the invited address already belongs to a person (a member of some club). */
+  existingUid?: Id;
+  updatedAt: IsoDateTime;
+}
+
+/**
+ * `memberInvitationTickets/{sha256(ticket)}` — proof, good for 15 minutes,
+ * that the holder controls `emailLower` (they typed the code we emailed it).
+ * It covers the address, not one invitation. Server-only.
+ */
+export interface MemberInvitationTicket {
+  id: Id;
+  emailLower: EmailLower;
+  expiresAt: IsoDateTime;
+  createdAt: IsoDateTime;
+}
+
+/** `emailSuppressions/{sha256(emailLower)}` — "don't email me invitations again". Server-only. */
+export interface EmailSuppression {
+  id: Id;
+  createdAt: IsoDateTime;
 }

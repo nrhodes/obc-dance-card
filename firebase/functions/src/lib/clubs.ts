@@ -132,6 +132,19 @@ export function clubContactEmail(club: Club): string | undefined {
 }
 
 /**
+ * The address to give someone for a club's own sign-in page, without a
+ * scheme, to be typed by hand (emails never carry links): the club's own
+ * web address when it has one, otherwise the site's address followed by
+ * `/c/{clubId}`. `undefined` when neither is configured.
+ */
+export function clubWebAddress(club: Club): string | undefined {
+  const own = club.hostnames?.[0];
+  if (own) return own;
+  const site = (process.env.WEB_APP_BASE_URL ?? '').replace(/^https?:\/\//, '').replace(/\/+$/, '');
+  return site ? `${site}/c/${club.id}` : undefined;
+}
+
+/**
  * The club a club-scoped callable acts in: its input's `clubId` (required by
  * every club-scoped schema since stage 1c).
  *

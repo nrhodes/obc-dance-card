@@ -162,6 +162,14 @@ export const NOTIFICATION_TYPES = [
   'visitor_promoted',
   /** Phase 6: `updateSeries`/`updateSession` changed something affecting a member's future entry. */
   'programme_changed',
+  /** Plan §21 B15.1, to a club's admins: someone has accepted an invitation and is waiting on them. */
+  'member_invitation_waiting',
+  /** B15.1, to each inviter: the person they invited is now a member. */
+  'member_invitation_joined',
+  /** B15.1, to each inviter: the club did not confirm the person, or the invitation ran out. */
+  'member_invitation_closed',
+  /** B15.1, to a club's admins: a member asks that a deactivated member be reactivated. */
+  'member_reactivation_requested',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -193,6 +201,16 @@ export const AUDIT_ACTIONS = [
   'visitor_promoted',
   /** System action: `purgeExpired` deleted a visitor unused for 18+ months with no future entries. */
   'visitor_purged',
+  /** Plan §21 B15.1: a member invited someone to join the club. */
+  'member_invited',
+  /** B15.1: an admin approved an invitation (the person is, or will be on accepting, a member). */
+  'member_invitation_approved',
+  /** B15.1: an admin declined an invitation. */
+  'member_invitation_declined',
+  /** B15.1: the person became a member through an invitation. */
+  'member_joined_by_invitation',
+  /** B15.1: an admin turned members' invitations on or off for the club. */
+  'member_invites_setting_changed',
   // Per-callable on-behalf actions (§9.2 "Audit" column)
   'send_invite_on_behalf',
   'respond_to_invite_on_behalf',
@@ -246,6 +264,25 @@ export const PLATFORM_AUDIT_ACTIONS = [
   'club_admin_removed',
 ] as const;
 export type PlatformAuditAction = (typeof PLATFORM_AUDIT_ACTIONS)[number];
+
+/**
+ * Whether a club's members may invite other members (plan §21 B15.1).
+ * `'approval'`: they may, and each person joins only once they have accepted
+ * AND an admin has approved. Absent on a club record means `'off'`.
+ */
+export const MEMBER_INVITES_MODES = ['off', 'approval'] as const;
+export type MemberInvitesMode = (typeof MEMBER_INVITES_MODES)[number];
+
+/** Where an invitation to join a club stands (plan §21 B15.1). Only `open` can still change. */
+export const MEMBER_INVITATION_STATUSES = [
+  'open',
+  'joined',
+  'declinedByInvitee',
+  'declinedByAdmin',
+  'withdrawn',
+  'expired',
+] as const;
+export type MemberInvitationStatus = (typeof MEMBER_INVITATION_STATUSES)[number];
 
 /** The states a club can be in. A suspended club is refused by every callable. */
 export const CLUB_STATUSES = ['active', 'suspended'] as const;

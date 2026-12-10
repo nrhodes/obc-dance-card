@@ -73,7 +73,12 @@ export function useEmailCodeFlow() {
     dispatch({ type: 'VERIFY_START' });
     try {
       const { token } = await verifyLoginCode({ email, code });
-      return token;
+      if (token) return token;
+      // An invited address with no membership yet (plan §21 B15.1). The
+      // acceptance screen is the next step of that build; until it lands no
+      // club can turn invitations on, so this is unreachable in practice.
+      dispatch({ type: 'VERIFY_ERROR', message: 'You have an invitation to join a club, but it cannot be answered here yet.' });
+      return null;
     } catch (err) {
       dispatch({ type: 'VERIFY_ERROR', message: mapCodeFlowError(toAppError(err)) });
       return null;

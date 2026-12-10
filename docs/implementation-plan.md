@@ -2271,7 +2271,7 @@ registering; cost of abuse handling for a one-person operation.
 membership was created by an admin or that every club has a verified roster; both
 stay true until this is built, but should not be baked into rules or schemas.
 
-#### B15.1 Members invite members, with the invitee's acceptance and an admin's approval (designed 2026-12-10, Neil; not built)
+#### B15.1 Members invite members, with the invitee's acceptance and an admin's approval (designed 2026-12-10, Neil; being built)
 
 **What Neil asked for.** A club's member list should be able to grow from the
 inside: someone using the app invites a fellow member by giving their name and
@@ -2525,6 +2525,22 @@ is a mistake, please talk to the club." (not sent to a suppressed address).
   once. A native form can be added later; nothing here blocks it.
 
 ##### Build order
+
+*Built so far (2026-12-11): step 1, the server. `shared/` model, schemas and
+contracts; rules; `inviteMember` (with booking), `withdrawMemberInvitation`,
+`decideMemberInvitation`, `respondToMemberInvitation`, `setMemberInvites`; the
+sign-in callables recognise an invited address. Three things differ from the
+text above, each on purpose:*
+
+- *`verifyLoginCode` returns `token` as well as `ticket` and `invitations` for
+  someone who is already a member of another club, so they can answer on the
+  ordinary acceptance screen in the first build. The Invites-inbox version stays
+  in the second build.*
+- *`setMemberInvites` is its own callable for a club's admins; the platform's
+  `updateClub` does not carry the setting.*
+- *An admin closes an invitation by declining it; only an inviter withdraws.*
+
+*No screen calls any of this yet, and no club has the setting on.*
 
 **First build**
 

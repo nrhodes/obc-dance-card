@@ -64,6 +64,12 @@ export interface ClubPaths {
 
   integrity(): string;
   integrityRun(id: Id): string;
+
+  /** Invitations to join the club (plan §21 B15.1). */
+  memberInvitations(): string;
+  memberInvitation(id: Id): string;
+  /** What the invitee told the club and what the admin decided: admins only. */
+  memberInvitationDetails(id: Id): string;
 }
 
 /** Path builders for one club's data, all under `clubs/{clubId}/`. */
@@ -104,6 +110,10 @@ export function clubPaths(clubId: ClubId): ClubPaths {
 
     integrity: () => `${root}integrity`,
     integrityRun: (id) => `${root}integrity/${id}`,
+
+    memberInvitations: () => `${root}memberInvitations`,
+    memberInvitation: (id) => `${root}memberInvitations/${id}`,
+    memberInvitationDetails: (id) => `${root}memberInvitations/${id}/private/details`,
   };
 }
 
@@ -142,6 +152,14 @@ export const paths = {
   notification: (notificationId: Id) => `notifications/${notificationId}`,
 
   emailCodes: () => 'emailCodes',
+
+  /** Short-lived proof that someone controls an invited address (plan §21 B15.1). Server-only. */
+  memberInvitationTickets: () => 'memberInvitationTickets',
+  memberInvitationTicket: (ticketHash: Id) => `memberInvitationTickets/${ticketHash}`,
+
+  /** Addresses that asked not to be emailed invitations again, keyed by a hash. Server-only. */
+  emailSuppressions: () => 'emailSuppressions',
+  emailSuppression: (emailHash: Id) => `emailSuppressions/${emailHash}`,
 } as const;
 
 /**
