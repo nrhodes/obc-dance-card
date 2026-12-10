@@ -81,6 +81,7 @@ vi.mock('../teams/useTeams', () => ({
 }));
 
 vi.mock('../firebase', () => ({ db: {} }));
+vi.mock('../memberInvitations/useMemberInvitesOn', () => ({ useMemberInvitesOn: () => false }));
 
 const sendInviteMock = vi.fn();
 const cancelInviteMock = vi.fn((..._args: unknown[]) => Promise.resolve({} as unknown));

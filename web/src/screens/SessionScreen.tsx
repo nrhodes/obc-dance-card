@@ -50,6 +50,8 @@ import type { PartnerRefInput } from '../components/PartnerPickerDialog';
 import { TeamPanel } from '../components/TeamPanel';
 import type { VisitorFormValues } from '../components/VisitorForm';
 import { useClub } from '../club/useClub';
+import { InviteMemberDialog } from '../memberInvitations/InviteMemberDialog';
+import { useMemberInvitesOn } from '../memberInvitations/useMemberInvitesOn';
 
 interface InviteDialogState {
   initialMemberId: string | null;
@@ -78,6 +80,11 @@ export function SessionScreen() {
     ? (byId.get(effectiveMemberId) ?? (member && effectiveMemberId === member.id ? member : null))
     : null;
   const [force, setForce] = useState(false);
+  // Inviting someone to join the club from the partner search (plan §21
+  // B15.1): where the club has it on, for a member acting for themselves.
+  const memberInvitesOn = useMemberInvitesOn();
+  const canInviteNewMember = memberInvitesOn && member?.cohort === 'club' && !onBehalfOfMemberId;
+  const [invitingNewMember, setInvitingNewMember] = useState<{ typed: string } | null>(null);
 
   const session = sessions.find((s) => s.id === sessionId);
   const seriesDoc = session?.seriesId ? series.find((s) => s.id === session.seriesId) : undefined;
@@ -778,6 +785,22 @@ export function SessionScreen() {
           error={inviteError}
           onClose={() => setInviteDialog(null)}
           onSubmit={(input) => void handleSendInvite(input)}
+          onInviteNewMember={
+            canInviteNewMember
+              ? (typed) => {
+                  setInviteDialog(null);
+                  setInvitingNewMember({ typed });
+                }
+              : undefined
+          }
+        />
+      )}
+
+      {invitingNewMember && session && (
+        <InviteMemberDialog
+          session={{ year, sessionId: session.id, label: formatDateNZ(session.date) }}
+          initialName={invitingNewMember.typed}
+          onClose={() => setInvitingNewMember(null)}
         />
       )}
 

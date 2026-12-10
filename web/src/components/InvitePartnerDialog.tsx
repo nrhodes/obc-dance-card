@@ -23,6 +23,12 @@ export interface InvitePartnerDialogProps {
   error?: string | null;
   onClose: () => void;
   onSubmit: (input: { toMemberId: string; message?: string; scope: 'session' | 'series' }) => void;
+  /**
+   * Given where the club lets members invite people to join (plan §21
+   * B15.1): a search that finds nobody offers "Invite them", handing over
+   * what was typed.
+   */
+  onInviteNewMember?: ((typed: string) => void) | undefined;
 }
 
 export function InvitePartnerDialog({
@@ -35,6 +41,7 @@ export function InvitePartnerDialog({
   error,
   onClose,
   onSubmit,
+  onInviteNewMember,
 }: InvitePartnerDialogProps) {
   const [query, setQuery] = useState('');
   const [selectedId, setSelectedId] = useState<string | null>(initialMemberId ?? null);
@@ -114,6 +121,14 @@ export function InvitePartnerDialog({
       </div>
       <ul className="member-picker-list">
         {options.length === 0 && <li className="muted member-picker-empty">No members found.</li>}
+        {options.length === 0 && onInviteNewMember && query.trim() && (
+          <li className="member-picker-empty">
+            Can&apos;t find them?{' '}
+            <button type="button" className="button-link" onClick={() => onInviteNewMember(query)}>
+              Invite them to join
+            </button>
+          </li>
+        )}
         {options.map((m) => (
           <li key={m.id}>
             <button type="button" className="member-picker-option" onClick={() => setSelectedId(m.id)}>

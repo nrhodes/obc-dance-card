@@ -4,9 +4,11 @@
  * Profile (setting a password requires a recent sign-in — plan §8.2).
  *
  * Deliberately has no opinion about what happens after a successful verify
- * (signing in vs. re-authenticating) — callers get the token back.
+ * (signing in vs. re-authenticating vs. answering an invitation) — callers
+ * get back what the server said the code proved.
  */
 import { useCallback, useReducer } from 'react';
+import type { VerifyLoginCodeResult } from '@obc/shared';
 import { requestLoginCode, verifyLoginCode } from '../api';
 import { toAppError } from '../firebase';
 import { mapCodeFlowError } from './errors';
@@ -69,16 +71,15 @@ export function useEmailCodeFlow() {
     }
   }, []);
 
-  const verify = useCallback(async (email: string, code: string): Promise<string | null> => {
+  /**
+   * What the code proved: a `token` to sign in with (an active member),
+   * and/or invitations to join a club the address has been sent, with the
+   * `ticket` that answers them (plan §21 B15.1). `null` when it failed.
+   */
+  const verify = useCallback(async (email: string, code: string): Promise<VerifyLoginCodeResult | null> => {
     dispatch({ type: 'VERIFY_START' });
     try {
-      const { token } = await verifyLoginCode({ email, code });
-      if (token) return token;
-      // An invited address with no membership yet (plan §21 B15.1). The
-      // acceptance screen is the next step of that build; until it lands no
-      // club can turn invitations on, so this is unreachable in practice.
-      dispatch({ type: 'VERIFY_ERROR', message: 'You have an invitation to join a club, but it cannot be answered here yet.' });
-      return null;
+      return await verifyLoginCode({ email, code });
     } catch (err) {
       dispatch({ type: 'VERIFY_ERROR', message: mapCodeFlowError(toAppError(err)) });
       return null;

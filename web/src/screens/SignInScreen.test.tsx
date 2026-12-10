@@ -15,6 +15,7 @@ function RouterWrapper({ children }: { children: ReactNode }) {
 
 const requestLoginCodeMock = vi.fn();
 const verifyLoginCodeMock = vi.fn();
+const respondMock = vi.fn();
 const signInWithCustomTokenMock = vi.fn();
 const signInWithEmailAndPasswordMock = vi.fn();
 
@@ -25,6 +26,7 @@ vi.mock('../api', () => ({
   clubFrontDoor: (...args: unknown[]) => clubFrontDoorMock(...args),
   requestLoginCode: (...args: unknown[]) => requestLoginCodeMock(...args),
   verifyLoginCode: (...args: unknown[]) => verifyLoginCodeMock(...args),
+  respondToMemberInvitation: (...args: unknown[]) => respondMock(...args),
 }));
 
 vi.mock('../firebase', () => ({
@@ -47,6 +49,7 @@ afterEach(() => {
   vi.useRealTimers();
   requestLoginCodeMock.mockReset();
   verifyLoginCodeMock.mockReset();
+  respondMock.mockReset();
   signInWithCustomTokenMock.mockReset();
   signInWithEmailAndPasswordMock.mockReset();
 });
@@ -301,5 +304,93 @@ describe('SignInScreen: says what the site is before asking anyone to sign in (p
     await user.click(screen.getByRole('button', { name: 'Email me a code' }));
     expect(await screen.findByRole('heading', { level: 2, name: 'Enter your code' })).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1, name: 'Orewa Bridge Club' })).toBeTruthy();
+  });
+});
+
+describe('SignInScreen: an invited address (plan B15.1)', () => {
+  const TICKET = 'a'.repeat(64);
+  const offer = {
+    clubId: 'c1',
+    invitationId: 'inv1',
+    clubName: 'Test Bridge Club',
+    inviterNames: ['Alex Smith', 'Jo Brown'],
+    firstName: 'Pat',
+    lastName: 'Jones',
+    state: 'toAnswer' as const,
+  };
+
+  async function reachInvitation(result: unknown) {
+    requestLoginCodeMock.mockResolvedValue({ ok: true });
+    verifyLoginCodeMock.mockResolvedValue(result);
+    const user = userEvent.setup();
+    render(<SignInScreen />, { wrapper: RouterWrapper });
+    await user.type(screen.getByLabelText('Email address'), 'pat@example.org');
+    await user.click(screen.getByRole('button', { name: 'Email me a code' }));
+    await user.type(await screen.findByLabelText('6-digit code'), '123456');
+    await user.click(screen.getByRole('button', { name: 'Sign in' }));
+    await screen.findByRole('heading', { name: 'Your invitation' });
+    return user;
+  }
+
+  it('shows the invitation, and accepting it waits for the club without signing in', async () => {
+    const user = await reachInvitation({ ticket: TICKET, invitations: [offer] });
+    expect(screen.getByText(/Alex Smith and Jo Brown invited you to join Test Bridge Club/)).toBeTruthy();
+    expect(signInWithCustomTokenMock).not.toHaveBeenCalled();
+    // A grade is required before Accept does anything.
+    expect((screen.getByRole('button', { name: 'Accept' }) as HTMLButtonElement).disabled).toBe(true);
+
+    respondMock.mockResolvedValue({ outcome: 'waiting' });
+    await user.click(screen.getByLabelText('Not sure'));
+    await user.type(screen.getByLabelText('NZ Bridge number (optional)'), '12-345');
+    await user.click(screen.getByRole('button', { name: 'Accept' }));
+    expect(respondMock).toHaveBeenCalledWith({
+      clubId: 'c1',
+      invitationId: 'inv1',
+      ticket: TICKET,
+      accept: true,
+      firstName: 'Pat',
+      lastName: 'Jones',
+      grade: 'Unknown',
+      nzbNumber: '12345',
+    });
+    expect(await screen.findByText(/An administrator at Test Bridge Club confirms each new member/)).toBeTruthy();
+    expect(signInWithCustomTokenMock).not.toHaveBeenCalled();
+  });
+
+  it('signs straight in when the club had already approved', async () => {
+    const user = await reachInvitation({ ticket: TICKET, invitations: [offer] });
+    respondMock.mockResolvedValue({ outcome: 'joined', token: 'new-member-token' });
+    await user.click(screen.getByLabelText('Intermediate'));
+    await user.click(screen.getByRole('button', { name: 'Accept' }));
+    await vi.waitFor(() => expect(signInWithCustomTokenMock).toHaveBeenCalledWith({}, 'new-member-token'));
+  });
+
+  it('"I\'m not a member" declines, with "don\'t email me again" when ticked', async () => {
+    const user = await reachInvitation({ ticket: TICKET, invitations: [offer] });
+    respondMock.mockResolvedValue({ outcome: 'declined' });
+    await user.click(screen.getByRole('button', { name: 'I\'m not a member' }));
+    await user.click(screen.getByLabelText("Don't email me invitations again"));
+    await user.click(screen.getByRole('button', { name: 'Yes, I’m not a member' }));
+    expect(respondMock).toHaveBeenCalledWith({
+      clubId: 'c1',
+      invitationId: 'inv1',
+      ticket: TICKET,
+      accept: false,
+      stopEmails: true,
+    });
+    expect(await screen.findByText(/You won't be added to Test Bridge Club/)).toBeTruthy();
+  });
+
+  it('says there is nothing more to do for one already accepted', async () => {
+    await reachInvitation({ ticket: TICKET, invitations: [{ ...offer, state: 'waitingForClub' }] });
+    expect(screen.getByText(/you've accepted/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Accept' })).toBeNull();
+  });
+
+  it('lets a member of another club answer first and then carry on signing in', async () => {
+    const user = await reachInvitation({ token: 'existing-token', ticket: TICKET, invitations: [offer] });
+    expect(signInWithCustomTokenMock).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Continue to sign in' }));
+    await vi.waitFor(() => expect(signInWithCustomTokenMock).toHaveBeenCalledWith({}, 'existing-token'));
   });
 });
