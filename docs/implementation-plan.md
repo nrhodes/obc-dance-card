@@ -2506,17 +2506,46 @@ is a mistake, please talk to the club." (not sent to a suppressed address).
   4. separately, ask NZ Bridge (the secretary) whether clubs or a tool acting
      for them may have a sanctioned feed. If yes, step 2 becomes automatic.
 
+##### iOS (Neil, 2026-12-11)
+
+- **First build: the app does not break.** A new invitee has no reason to have
+  the app (the email sends them to the website), but one may sign in there.
+  When `verifyLoginCode` answers with invitations instead of a sign-in token,
+  the app shows a plain screen in place of an error: "You've been invited to
+  join Orewa Bridge Club. To accept, open *(the club's web address)* in your
+  browser and sign in with this email address.", with an "Open in browser"
+  button and no form. The response therefore carries each club's web address.
+- **Second build: what members do.** "Invite a member" and "People you've
+  invited" on Members and in the partner picker, including "Book them as my
+  partner for this session"; and, for a person already at another club, the
+  club's invitation in the Invites inbox with Accept and Decline.
+- **Not on iOS:** the acceptance form for a new person (used once per person;
+  the email points to the web) and admin approval (admins work on the web). The
+  cost is that someone who installs the app first finishes joining in a browser
+  once. A native form can be added later; nothing here blocks it.
+
 ##### Build order
 
+**First build**
+
 1. `shared/` model, schemas and callable contracts; rules for the new
-   collection; `inviteMember`, `withdraw…`, `decide…`, joining; emulator tests
-   (both orders, every refusal, limits, suppression, no cross-club leak).
+   collections; `inviteMember` (with `bookSessionId`), `withdraw…`, `decide…`,
+   joining; emulator tests (both orders, every refusal, several inviters,
+   limits, suppression, an inviter cannot read the private details, no
+   cross-club leak).
 2. Web: "Invite a member" on Members and in the pickers; "People you've
-   invited"; Admin "Waiting to join"; the club setting.
-3. The invitee's path: sign-in changes, the acceptance screen, the two emails,
-   the in-app path for an existing person; uniform-timing test extended.
-4. Expiry and scrubbing job; privacy page; manual and runbook.
-5. iOS: the inviter's dialog and list (admins approve on the web).
+   invited"; Admin "Waiting to join"; the club setting (refused until a web
+   address is set).
+3. The invitee's path on the web: sign-in changes, the acceptance screen (one
+   card per club), the emails; uniform-timing test extended.
+4. iOS: the "finish in your browser" screen.
+5. Expiry, reminders and scrubbing job; privacy page; manual and runbook.
+
+**Second build**
+
+6. A person already at another club: the invitation in their Invites inbox, on
+   web and iOS.
+7. iOS: the inviter's dialog and list.
 
 ##### Settled with Neil, 2026-12-11
 
