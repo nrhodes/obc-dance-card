@@ -2171,8 +2171,9 @@ project: the neutral site plus one site per club that wants its own address.
 
 - The sign-in page now opens with the product's name, a line saying what the
   site is for, and the club's name when something says which club:
-  1. a club's own link, `/c/{clubId}` (kept for the browser tab; for a signed-in
-     member it also makes that club current);
+  1. a club's own sign-in page, `/c/{clubId}`: a page at an address of its
+     own, to bookmark and to give the club's members (Neil: one link per
+     club). For a signed-in member it makes that club current and goes home;
   2. the address the person arrived at, when a club lists it in
      `clubs/{clubId}.hostnames` (set in Platform → Rename → "Web addresses";
      a host belongs to at most one club);

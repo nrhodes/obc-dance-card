@@ -23,15 +23,19 @@ export function RequireMember({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
-/** Wraps /signin: bounce an already-signed-in member to the home screen. */
-export function RedirectIfSignedIn({ children }: { children: ReactNode }) {
+/**
+ * Wraps a sign-in page: bounce an already-signed-in member to the home
+ * screen, or to `whenSignedIn` when the page has something to do first (a
+ * club's own sign-in page makes that club current).
+ */
+export function RedirectIfSignedIn({ children, whenSignedIn }: { children: ReactNode; whenSignedIn?: ReactNode }) {
   const { status, problem } = useAuth();
 
   if (status === 'loading') {
     return <LoadingScreen />;
   }
   if (status === 'signedIn') {
-    return <Navigate to="/" replace />;
+    return whenSignedIn ? <>{whenSignedIn}</> : <Navigate to="/" replace />;
   }
   if (status === 'notActive') {
     return <NotActiveScreen />;

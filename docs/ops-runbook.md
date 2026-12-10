@@ -345,8 +345,8 @@ within about five minutes (the feed's cache time).
 club can list its own addresses for the site (Platform → Rename → "Web
 addresses", hosts only, e.g. `obc-dance-card.web.app`); someone who arrives at
 one sees that club's name before signing in. A host can belong to one club only.
-A club's link `/c/{club id}` does the same at any address, and is the link to
-give a club's members. The change shows within about a minute (the server's
+Each club also has its own sign-in page at `/c/{club id}`, which names the
+club at any address; that is the link to give a club's members. The change shows within about a minute (the server's
 club-list cache). **After deploying this for the first time, set Orewa's web
 address to the current site host**, or a new visitor there sees the product's
 name alone.

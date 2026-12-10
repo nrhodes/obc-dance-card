@@ -41,7 +41,6 @@ beforeEach(() => {
   clubFrontDoorMock.mockReset();
   clubFrontDoorMock.mockResolvedValue({ club: null });
   window.localStorage.clear();
-  window.sessionStorage.clear();
 });
 
 afterEach(() => {
@@ -272,11 +271,16 @@ describe('SignInScreen: says what the site is before asking anyone to sign in (p
     expect(JSON.parse(window.localStorage.getItem('obc:frontDoor')!)).toEqual(orewa);
   });
 
-  it('asks for the club a /c/{club} link named', async () => {
-    window.sessionStorage.setItem('obc:linkedClub', 'ecbbc');
-    render(<SignInScreen />, { wrapper: RouterWrapper });
-    await act(async () => {});
+  it('on a club’s own page, asks for that club and never shows a different remembered one', async () => {
+    window.localStorage.setItem('obc:frontDoor', JSON.stringify(orewa));
+    let answer: (v: unknown) => void = () => {};
+    clubFrontDoorMock.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    render(<SignInScreen clubId="ecbbc" />, { wrapper: RouterWrapper });
+    // Until the server answers: the product alone, not the other club.
+    expect(screen.getByRole('heading', { level: 1, name: 'Bridge Programme' })).toBeTruthy();
     expect(clubFrontDoorMock).toHaveBeenCalledWith({ clubId: 'ecbbc', host: window.location.host });
+    await act(async () => answer({ club: { id: 'ecbbc', name: 'East Coast Bays Bridge Club', shortName: 'ECB' } }));
+    expect(screen.getByRole('heading', { level: 1, name: 'East Coast Bays Bridge Club' })).toBeTruthy();
   });
 
   it('shows the club last used on this device at once, and keeps it when the lookup fails or finds nothing', async () => {

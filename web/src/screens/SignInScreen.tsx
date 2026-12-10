@@ -14,7 +14,7 @@ import { auth, toAppError } from '../firebase';
 import { EmailCodeStep } from '../auth/EmailCodeStep';
 import { mapPasswordSignInError } from '../auth/errors';
 import { resetSiteDataAndReload } from '../auth/resetSiteData';
-import { PRODUCT_NAME, type ClubFrontDoor } from '@obc/shared';
+import { PRODUCT_NAME, type ClubFrontDoor, type ClubId } from '@obc/shared';
 import { useFrontDoorClub } from '../club/useFrontDoorClub';
 
 type Step = 'chooser' | 'code';
@@ -49,8 +49,9 @@ function FrontDoorHeader({ club }: { club: ClubFrontDoor | null }) {
   );
 }
 
-export function SignInScreen() {
-  const club = useFrontDoorClub();
+/** `clubId` is given on a club's own sign-in page (`/c/{clubId}`); the general page has none. */
+export function SignInScreen({ clubId }: { clubId?: ClubId } = {}) {
+  const club = useFrontDoorClub(clubId);
   const [step, setStep] = useState<Step>('chooser');
   const [email, setEmail] = useState('');
   const [showPasswordField, setShowPasswordField] = useState(false);

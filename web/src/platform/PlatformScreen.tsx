@@ -397,7 +397,7 @@ function RenameClubDialog({ summary, busy, error, onClose, onRun }: DialogProps 
           />
           <p className="muted" id="club-rename-hosts-hint">
             The club’s own addresses for this site, separated by commas. Someone who arrives at one sees the club’s name
-            on the sign-in page. Its link <code>/c/{club.id}</code> does the same at any address.
+            on the sign-in page. Its own sign-in page, <code>/c/{club.id}</code>, names it at any address.
           </p>
         </div>
         <p className="muted">
