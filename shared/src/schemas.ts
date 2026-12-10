@@ -578,6 +578,21 @@ export type ListAuditLogInput = z.infer<typeof ListAuditLogInputSchema>;
 const clubName = z.string().trim().min(1).max(80);
 const clubShortName = z.string().trim().min(1).max(20);
 
+/** A web host as a browser reports it: lower case, with a port only when it is not the default. */
+const hostname = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(/^[a-z0-9]([a-z0-9.-]{0,98}[a-z0-9])?(:\d{1,5})?$/, 'expected a host such as club.example.org');
+
+/**
+ * Which club's name to show someone who is not signed in yet (plan §21
+ * B14.9): the club a link named, else the club whose address they are at.
+ * Person-level and unauthenticated; it answers with a public name only.
+ */
+export const ClubFrontDoorInputSchema = z.object({ clubId: clubId.optional(), host: hostname.optional() }).strict();
+export type ClubFrontDoorInput = z.infer<typeof ClubFrontDoorInputSchema>;
+
 export const ListClubsInputSchema = z.object({}).strict();
 export type ListClubsInput = z.infer<typeof ListClubsInputSchema>;
 
@@ -611,6 +626,8 @@ export const UpdateClubPatchSchema = z
       .regex(/^[^\r\n]*$/, 'one line only')
       .nullable()
       .optional(),
+    /** The club's own web addresses (hosts, no scheme or path); `null` or empty clears them. */
+    hostnames: z.array(hostname).max(5).nullable().optional(),
     status: z.enum(CLUB_STATUSES).optional(),
   })
   .strict();

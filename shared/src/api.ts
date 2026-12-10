@@ -339,6 +339,19 @@ export interface ClubSummary {
   admins: Array<{ memberId: Id; name: string; email?: string }>;
 }
 
+/** What the sign-in page may show of a club before anyone has signed in. */
+export interface ClubFrontDoor {
+  id: Id;
+  name: string;
+  shortName: string;
+  colour?: string;
+}
+
+export interface ClubFrontDoorResult {
+  /** `null` when no active club matches. */
+  club: ClubFrontDoor | null;
+}
+
 export interface ListClubsResult {
   clubs: ClubSummary[];
 }

@@ -2166,6 +2166,25 @@ project: the neutral site plus one site per club that wants its own address.
   needs its own from-domain.
 - **Review cohort → demo club** (recommended) or keep `cohort` alongside clubs.
 
+**Built 2026-12-10: the sign-in page says what the site is and names the club**
+(Neil). The rest of B14.9 (several Hosting sites, a custom domain) is not built.
+
+- The sign-in page now opens with the product's name, a line saying what the
+  site is for, and the club's name when something says which club:
+  1. a club's own sign-in page, `/c/{clubId}`: a page at an address of its
+     own, to bookmark and to give the club's members (Neil: one link per
+     club). For a signed-in member it makes that club current and goes home;
+  2. the address the person arrived at, when a club lists it in
+     `clubs/{clubId}.hostnames` (set in Platform → Rename → "Web addresses";
+     a host belongs to at most one club);
+  3. the club last used on this device.
+- 1 and 2 are answered by `clubFrontDoor({ clubId?, host? })`, an
+  unauthenticated person-level callable that returns only an active club's
+  id, name, short name and colour. It is presentation only: membership still
+  decides what a signed-in person sees. The club record itself stays readable
+  by its members only.
+- With no club known the page names the product alone.
+
 #### B14.10 Weekends (built 2026-12-01)
 
 The first second club (East Coast Bays) plays on Sunday, which the app could not

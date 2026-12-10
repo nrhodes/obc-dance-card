@@ -2,6 +2,7 @@ import { Suspense, lazy } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './auth/AuthProvider';
 import { ClubProvider } from './club/ClubProvider';
+import { ClubFrontDoorRoute } from './club/ClubFrontDoorRoute';
 import { ClubSessionRedirect } from './club/ClubSessionRedirect';
 import { OtherClubsProvider } from './club/merged/OtherClubsProvider';
 import { ActingAsProvider } from './admin/ActingAsProvider';
@@ -49,6 +50,7 @@ export function App() {
             }
           />
           <Route path="/privacy" element={<PrivacyScreen />} />
+          <Route path="/c/:clubId" element={<ClubFrontDoorRoute />} />
           <Route
             element={
               <RequireMember>

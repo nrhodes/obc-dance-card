@@ -7,6 +7,8 @@
 import type {
   CreateClubInput,
   CreateClubResult,
+  ClubFrontDoorInput,
+  ClubFrontDoorResult,
   ListClubsInput,
   SetHiddenClubsInput,
   ListClubsResult,
@@ -213,6 +215,8 @@ export const runPairingSweep = clubCallable<RunPairingSweepInput, RunPairingSwee
 // Platform administration (plan §21 B14.3). Deliberately plain `callable`,
 // not `clubCallable`: these act ON a club the caller names, never "in the
 // current club", so the current club must not be filled in.
+/** Unauthenticated: which club the sign-in page should name (plan §21 B14.9). */
+export const clubFrontDoor = callable<ClubFrontDoorInput, ClubFrontDoorResult>('clubFrontDoor');
 export const listClubs = callable<ListClubsInput, ListClubsResult>('listClubs');
 export const createClub = callable<CreateClubInput, CreateClubResult>('createClub');
 export const updateClub = callable<UpdateClubInput, UpdateClubResult>('updateClub');
