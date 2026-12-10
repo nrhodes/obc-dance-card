@@ -127,6 +127,14 @@ export interface Club extends Timestamps {
    */
   address?: string;
   /**
+   * Web addresses that are this club's own front door (plan §21 B14.9), as
+   * lower-case hosts ("obc-dance-card.web.app"). Someone not yet signed in
+   * who arrives at one sees this club's name on the sign-in page. It is
+   * presentation only and grants nothing. Optional; a host belongs to at
+   * most one club.
+   */
+  hostnames?: string[];
+  /**
    * Set once, when the stage-1b copy of this club's pre-club data was
    * declared finished (plan §21 B14.8). The migration refuses to copy again
    * after this. Absent on a club created natively.

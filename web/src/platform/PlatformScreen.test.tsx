@@ -182,6 +182,33 @@ describe('PlatformScreen', () => {
     });
   });
 
+  it('sets a club’s web addresses as bare hosts, and refuses something that is not a host', async () => {
+    updateClubMock.mockResolvedValue({ club: {}, changed: true });
+    const user = userEvent.setup();
+    render(<PlatformScreen />);
+    const orewa = await screen.findByRole('region', { name: 'Orewa Bridge Club' });
+
+    await user.click(within(orewa).getByRole('button', { name: 'Rename' }));
+    let dialog = screen.getByRole('dialog');
+    await user.type(within(dialog).getByLabelText('Web addresses (optional)'), 'not a host!');
+    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+    expect(within(dialog).getByRole('alert').textContent).toMatch(/club\.example\.org/);
+    expect(updateClubMock).not.toHaveBeenCalled();
+
+    await user.clear(within(dialog).getByLabelText('Web addresses (optional)'));
+    await user.type(
+      within(dialog).getByLabelText('Web addresses (optional)'),
+      'https://OBC-Dance-Card.web.app/signin, orewa.example.org',
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+    expect(updateClubMock).toHaveBeenLastCalledWith({
+      clubId: 'orewa',
+      patch: { hostnames: ['obc-dance-card.web.app', 'orewa.example.org'] },
+    });
+    dialog = screen.queryByRole('dialog') as HTMLElement;
+    expect(dialog).toBeNull();
+  });
+
   it('says so when the list cannot be loaded', async () => {
     listClubsMock.mockReset();
     listClubsMock.mockRejectedValueOnce({ code: 'permission-denied', message: 'Platform administrators only.' });
