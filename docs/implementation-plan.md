@@ -2252,6 +2252,229 @@ registering; cost of abuse handling for a one-person operation.
 membership was created by an admin or that every club has a verified roster; both
 stay true until this is built, but should not be baked into rules or schemas.
 
+#### B15.1 Members invite members, with the invitee's acceptance and an admin's approval (designed 2026-12-10, Neil; not built)
+
+**What Neil asked for.** A club's member list should be able to grow from the
+inside: someone using the app invites a fellow member by giving their name and
+email address. The invited person has to accept (which proves the address is
+theirs), and a club admin has to OK them (which keeps people who are not members
+of the club out). This is narrower than B15 above: the club already exists and
+has an admin; only the roster is grass-roots. It needs none of B15's "unofficial
+club" machinery, and it is the first step if that is ever built.
+
+**The rule in one line.** A person becomes a member of the club when, and only
+when, **they have accepted and an admin has approved**, in either order. Until
+both have happened they have no account, cannot sign in, and can see nothing.
+
+##### Decisions
+
+| Question | Decision | Why |
+|---|---|---|
+| Is it on for every club? | No. `Club.memberInvites: 'off' \| 'approval'`, absent = `off`. A club's admin (or the platform admin) turns it on. | Orewa came in through its committee with a full roster and should see no change. |
+| Who may invite? | Any active member of the club (not the review cohort). Admins keep "Add member", which needs no approval. | |
+| What does the inviter supply? | First name, last name, email. **Not** a phone number, grade or anything else. | It is someone else's personal data; the inviter gives the minimum needed to reach them. |
+| How does the invitee accept? | By using the ordinary sign-in form: they type their email, get the usual 6-digit code, and are shown the invitation instead of the app. | Neil's "by logging in?". No link in the email (§8.1 "Phishing conditioning"), no separate "join" page to find, and the code machinery, limits and uniform timing already exist. |
+| Does the invitee get an account when they accept? | No. Acceptance is recorded on the invitation. The account and membership are created at the moment both conditions hold. | No signed-in non-members, so the rules (`isMemberOf`) and every screen stay as they are. |
+| Which comes first, acceptance or approval? | Either. The email goes out at once; an admin may approve or decline before or after the person accepts. | Waiting for an admin before emailing would stall the common case; an admin who knows the member can approve at once so acceptance completes it. |
+| Who approves? | Any admin of that club. | A separate "membership secretary" role is not worth it yet. |
+| Phone number? | Not needed. The invitee may add their own at acceptance (optional), told that club members will see it. | The directory already tolerates a blank phone; a number supplied by a third party is the wrong source. |
+| Grade? | The invitee picks Junior / Intermediate / Open / Not sure and may give their NZ Bridge computer number. The admin confirms or changes the grade when approving. No automatic lookup (see below). | |
+
+##### What each person sees
+
+**The member who invites.** On Members, for a club with invitations on:
+
+```
+Members                                   [ Invite a member ]
+…
+People you've invited
+  Pat Partner     pat@example.org    Waiting for Pat to accept     [Withdraw]
+  Sam Sample      sam@example.org    Waiting for the club to confirm
+```
+
+```
+┌ Invite a member ─────────────────────────────────────────┐
+│ First name  [            ]   Last name  [            ]   │
+│ Email       [                              ]             │
+│                                                          │
+│ We'll email them an invitation to join Orewa Bridge Club │
+│ here. A club administrator confirms each new member.     │
+│ Only invite people who are members of the club.          │
+│                                   [Cancel] [Send invite] │
+└──────────────────────────────────────────────────────────┘
+```
+
+The same dialog opens from "Can't find them? Invite them" under an empty result
+in the partner picker and the Members search. Answers the inviter can get:
+"Invitation sent", "Pat is already a member" (the directory shows this anyway),
+"Pat has already been invited", or a daily-limit message. The answer never
+reveals whether the address belongs to a member of some *other* club. When the
+person becomes a member the inviter is notified: "Pat Partner has joined—you
+can now invite them to play."
+
+**The person invited.** One email, no link:
+
+> **Pat Smith has invited you to join Orewa Bridge Club on Bridge Programme**
+> Bridge Programme is where the club's members book sessions and find partners.
+> To accept, go to **bridgeprogramme.nz/c/orewa** and enter this email address
+> where it says "Sign in". We'll send you a code to type in.
+> If you are not a member of Orewa Bridge Club, or don't want this, ignore this
+> email: nothing happens, and you won't be reminded. To stop all invitations to
+> this address, go to the same page, enter the code, and choose "Don't email me
+> again".
+
+At the club's sign-in page they enter their email and the code, and see:
+
+```
+BRIDGE PROGRAMME
+Orewa Bridge Club
+Pat Smith has invited you to join.
+
+First name  [Pat      ]   Last name  [Partner   ]      ← as the inviter typed; editable
+Phone (optional)  [              ]   Club members will be able to see this.
+Grade  ( ) Junior ( ) Intermediate ( ) Open (•) Not sure
+NZ Bridge number (optional)  [        ]
+
+[ Accept ]     [ I'm not a member ]     Don't email me again [ ]
+```
+
+After Accept: "Thanks. Orewa Bridge Club's administrator will confirm your
+membership; we'll email you when that's done." If an admin had already approved,
+they are signed straight in. Once approved they get a second email, "You're in:
+go to bridgeprogramme.nz/c/orewa and sign in with this address", again with no
+link.
+
+Someone who **already uses the app at another club** needs no code: the
+invitation appears in their Invites inbox ("Pat Smith has invited you to join
+Orewa Bridge Club") with Accept and Decline, and on approval the club is added
+to their switcher.
+
+**The admin.** Admin → Members gains a "Waiting to join" section with a count
+badge on the Admin menu, and admins are notified (in app, push, digest) when
+someone has accepted and is waiting on them.
+
+```
+Waiting to join (2)
+  Sam Sample      sam@example.org   invited by Pat Smith, 3 Dec
+     Accepted 4 Dec · says Intermediate · NZ Bridge 31684  [Look up on NZ Bridge ↗]
+     Grade [Intermediate ▾]                         [Approve]  [Decline]
+  Pat Partner     pat@example.org   invited by Pat Smith, 9 Dec
+     Not accepted yet                               [Approve]  [Decline]
+```
+
+Approve on a not-yet-accepted invitation means "yes, this is a member": it
+completes the moment they accept. Decline closes it, tells the inviter "the club
+did not confirm Pat Partner as a member" and sends the invitee nothing.
+
+##### Data
+
+- `clubs/{clubId}/memberInvitations/{id}`: `emailLower`, `firstName`, `lastName`,
+  `invitedByMemberId`, `status` (`open` \| `joined` \| `declinedByInvitee` \|
+  `declinedByAdmin` \| `withdrawn` \| `expired`), `accepted?: { at, firstName,
+  lastName, phone?, grade, nzbNumber? }`, `approved?: { by, at, grade }`,
+  `existingUid?` (set when the address already belongs to a person),
+  `ticketHash?`/`ticketExpiresAt?`, `expiresAt`, timestamps. Readable by the
+  club's admins and by the inviter (own invitations only); written by functions.
+- `Member.nzbNumber?` (new, optional) and `Club.memberInvites?`.
+- `emailSuppressions/{sha256(emailLower)}`: platform-wide "don't email me
+  again". Checked before any invitation email; person-level; functions only.
+- An invitation that is never accepted expires after 30 days. Closed invitations
+  keep name and email for 30 days (so an admin can see what happened), then are
+  scrubbed to the email hash, inviter and outcome.
+
+##### Callables (all in `shared/` first, as usual)
+
+- `inviteMember({ clubId, firstName, lastName, email })` — active member. Checks
+  the club has invitations on, the address is not already an active member or an
+  open invitation here, the suppression list and the limits; writes the
+  invitation; emails the invitee (or notifies them in-app if `existingUid`).
+  A *deactivated* member of this club is not emailed: the request goes to the
+  admins as a reactivation.
+- `withdrawMemberInvitation({ clubId, invitationId })` — the inviter or an admin.
+- `decideMemberInvitation({ clubId, invitationId, approve, grade? })` — admin.
+- `respondToMemberInvitation(...)` — the invitee: with a `ticket` when not
+  signed in, or signed in (existing person) with `clubId` + `invitationId`.
+  `{ accept, firstName, lastName, phone?, grade, nzbNumber?, stopEmails? }`.
+- `requestLoginCode` / `verifyLoginCode` — extended, not replaced. An address
+  with an open invitation and no membership is sent a code like anyone else
+  (same response, same timing, so the form still does not reveal who is known).
+  `verifyLoginCode` then returns `{ invitation: { ticket, clubName, inviterName,
+  firstName, lastName } }` instead of a sign-in token. The ticket is random,
+  stored hashed, single-use, valid 15 minutes.
+- **Joining** runs in one transaction when `accepted` and `approved` are both
+  present: `provisionMember` (the code path "Add member" and the import already
+  use: Auth user, `userPrivate`, member record, `users/{uid}.clubIds`), or for an
+  existing person just the membership; then `promoteVisitorsForNewMember`, so
+  any sessions the inviter booked with them as a visitor become real pairings;
+  audit entries `member_invited` / `member_invitation_approved`; notify the
+  inviter; email the new member.
+- A nightly job expires and scrubs.
+
+##### Abuse, privacy and law
+
+- **Unsolicited email** (Unsolicited Electronic Messages Act 2007): one email per
+  invitation, no reminders, a working way to stop them (the suppression list),
+  and the sender is identified (the inviter by name, the club, the product).
+- **Limits:** 5 invitations per member per day, 20 open per member, one open
+  invitation per address per club; the existing per-address and per-IP code
+  limits cover the accept step.
+- **Data minimisation** (Privacy Act 2020): the inviter gives name and email
+  only; the invitee supplies the rest themselves; unanswered invitations are
+  scrubbed. The privacy page gains a paragraph on invitations.
+- **Nothing is visible before both steps:** the invitee sees only the club's
+  name and the inviter's name, which the email already told them.
+- **No enumeration:** the sign-in form answers the same for member, invitee and
+  stranger. The inviter learns only "already a member of *this* club", which the
+  directory shows anyway.
+- **Impersonation:** an admin's approval is the check that the person is a real
+  member; acceptance is the check that they control the address. Neither alone
+  admits anyone.
+
+##### Grade from NZ Bridge: findings and recommendation
+
+- NZ Bridge sets each player's grade (Junior / Intermediate / Open) once a year,
+  on 1 January, from rating points, A points and rank; it holds for the season.
+  The bands were under review in 2025, so they should not be re-derived here.
+- NZ Bridge's website has a public masterpoint search by name or computer
+  number that shows points, rank and grade. There is **no documented API**, and
+  the site refused an automated request while this was being researched (HTTP
+  403).
+- **Recommendation: do not look grades up automatically.** Scraping a site that
+  blocks automated access is fragile, may breach its terms, and names are
+  ambiguous without the computer number. Instead:
+  1. the invitee states their grade and, optionally, their NZ Bridge number;
+  2. the admin's approval row has a "Look up on NZ Bridge" link that opens NZ
+     Bridge's own search in a new tab, and the admin sets the grade;
+  3. the number is kept on the member (`nzbNumber`), so a yearly re-grade can
+     later be done from a file: clubs already receive their members' grades from
+     NZ Bridge, and `members.csv` already carries a grade column;
+  4. separately, ask NZ Bridge (the secretary) whether clubs or a tool acting
+     for them may have a sanctioned feed. If yes, step 2 becomes automatic.
+
+##### Build order
+
+1. `shared/` model, schemas and callable contracts; rules for the new
+   collection; `inviteMember`, `withdraw…`, `decide…`, joining; emulator tests
+   (both orders, every refusal, limits, suppression, no cross-club leak).
+2. Web: "Invite a member" on Members and in the pickers; "People you've
+   invited"; Admin "Waiting to join"; the club setting.
+3. The invitee's path: sign-in changes, the acceptance screen, the two emails,
+   the in-app path for an existing person; uniform-timing test extended.
+4. Expiry and scrubbing job; privacy page; manual and runbook.
+5. iOS: the inviter's dialog and list (admins approve on the web).
+
+##### Open questions for Neil
+
+- **Booking before they have joined.** Should "Invite a member" also offer "and
+  book them as my partner for this session" (as a visitor until they join)? The
+  linking already exists; it is left out of the first build to keep it small.
+- **Admin-first clubs.** Some committees may want no email sent until an admin
+  has approved. That is a third setting value (`'approvalFirst'`), easy to add
+  later; not in the first build.
+- **Who hears about a decline.** The design tells the inviter and not the
+  invitee. Confirm that is the right way round.
+- **Limits and expiry** (5 a day, 20 open, 30 days) are first guesses.
+
 ### Cross-cutting notes for the backlog
 
 - **B3 is a prerequisite** for B1, B4, and the value of B2 (bulk-setting across the
