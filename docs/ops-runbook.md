@@ -351,6 +351,22 @@ club-list cache). **After deploying this for the first time, set Orewa's web
 address to the current site host**, or a new visitor there sees the product's
 name alone.
 
+**The site's own domain.** The public address is `bridgeprogramme.nz` (registered
+at Squarespace, December 2026), connected to Firebase Hosting as a custom domain:
+an A record and a `hosting-site=` TXT record on the bare domain, both given by
+the Firebase console (Hosting → Add custom domain). The host field at Squarespace
+is `@`; typing the domain there creates `bridgeprogramme.nz.bridgeprogramme.nz`.
+Squarespace's default A, CNAME and HTTPS records must be removed first. The
+domain is also listed in Firebase Auth's authorised domains and in the reCAPTCHA
+Enterprise key's domain list (Google Cloud console → Security → reCAPTCHA);
+without those two, the page loads but sign-in is refused. `WEB_APP_BASE_URL`
+(`firebase/functions/.env.obc-dance-card`) is the address the server hands out
+in calendar links, and the deploy's second smoke test checks it.
+`obc-dance-card.web.app` keeps working: calendar subscriptions and home-screen
+installs made there are not affected, but a sign-in is per address, so a member
+who moves to the new address signs in once more. `bridgeprogramme.co.nz` and
+`bridgeprogramme.com` only redirect to the main address.
+
 ## Test club (plan §21 B14)
 
 A second club with fake data, for exercising the multi-club work before a real
