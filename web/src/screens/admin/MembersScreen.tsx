@@ -25,12 +25,14 @@ export function MembersScreen() {
     <div className="stack">
       <div className="card">
         <h1>Members</h1>
-        <div className="app-nav" role="tablist" aria-label="Members admin">
+        {/* Not `app-nav`: that is the header's, white on the header's dark blue, so on a card
+            these three were white on white and could not be seen (Neil, 2026-12-12). */}
+        <div className="weekday-tabs" role="tablist" aria-label="Members admin">
           <button
             type="button"
             role="tab"
             aria-selected={tab === 'members'}
-            className={`button ${tab === 'members' ? 'button-primary' : 'button-secondary'}`}
+            className={`weekday-tab${tab === 'members' ? ' weekday-tab-active' : ''}`}
             onClick={() => setTab('members')}
           >
             Members
@@ -39,7 +41,7 @@ export function MembersScreen() {
             type="button"
             role="tab"
             aria-selected={tab === 'waiting'}
-            className={`button ${tab === 'waiting' ? 'button-primary' : 'button-secondary'}`}
+            className={`weekday-tab${tab === 'waiting' ? ' weekday-tab-active' : ''}`}
             onClick={() => setTab('waiting')}
           >
             Waiting to join{waiting > 0 ? ` (${waiting})` : ''}
@@ -48,7 +50,7 @@ export function MembersScreen() {
             type="button"
             role="tab"
             aria-selected={tab === 'import'}
-            className={`button ${tab === 'import' ? 'button-primary' : 'button-secondary'}`}
+            className={`weekday-tab${tab === 'import' ? ' weekday-tab-active' : ''}`}
             onClick={() => setTab('import')}
           >
             Import CSV
