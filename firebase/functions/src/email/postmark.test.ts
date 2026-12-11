@@ -79,6 +79,20 @@ describe('PostmarkEmailProvider', () => {
     });
   });
 
+  it('sends replies to account mail to EMAIL_REPLY_TO, and leaves a message’s own Reply-To alone', async () => {
+    process.env.EMAIL_REPLY_TO = 'support@example.nz';
+    try {
+      fetchMock.mockImplementation(async () => new Response(JSON.stringify({ ErrorCode: 0 }), { status: 200 }));
+      await new PostmarkEmailProvider().send(message);
+      await new PostmarkEmailProvider().send({ ...message, replyTo: 'testclub-admin@example.nz' });
+      const bodies = fetchMock.mock.calls.map(([, init]) => JSON.parse((init as RequestInit).body as string));
+      expect(bodies[0].ReplyTo).toBe('support@example.nz');
+      expect(bodies[1].ReplyTo).toBe('testclub-admin@example.nz');
+    } finally {
+      delete process.env.EMAIL_REPLY_TO;
+    }
+  });
+
   it('throws when Postmark refuses, and keeps the address, the code and Postmark\'s own wording out of it', async () => {
     fetchMock.mockResolvedValue(
       new Response(JSON.stringify({ ErrorCode: 406, Message: 'pat@example.org is inactive: 123456' }), { status: 422 }),

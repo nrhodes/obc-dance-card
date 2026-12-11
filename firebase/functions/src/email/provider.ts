@@ -44,6 +44,14 @@ export function senderOf(msg: Pick<EmailMessage, 'fromName' | 'fromAddress'>): {
   return name ? { name, address } : { address };
 }
 
+/**
+ * Where a reply goes: the message's own address, else `EMAIL_REPLY_TO` (for
+ * account mail such as a sign-in code, whose sending address accepts nothing).
+ */
+export function replyToOf(msg: Pick<EmailMessage, 'replyTo'>): string | undefined {
+  return msg.replyTo || process.env.EMAIL_REPLY_TO || undefined;
+}
+
 /** `"Name" <address>`. A display name is someone's text: nothing in it may end the quoted part or start a header. */
 export function formatSender(sender: { name?: string; address: string }): string {
   if (!sender.name) return sender.address;
@@ -104,7 +112,7 @@ class ConsoleEmailProvider implements EmailProvider {
         kind: 'email',
         to: msg.to,
         from: formatSender(senderOf(msg)),
-        ...(msg.replyTo ? { replyTo: msg.replyTo } : {}),
+        ...(replyToOf(msg) ? { replyTo: replyToOf(msg) } : {}),
         subject: msg.subject,
         text: msg.text,
         createdAt: new Date().toISOString(),
@@ -140,7 +148,7 @@ class SmtpEmailProvider implements EmailProvider {
   async send(msg: EmailMessage): Promise<void> {
     await this.getTransporter().sendMail({
       from: senderOf(msg),
-      ...(msg.replyTo ? { replyTo: msg.replyTo } : {}),
+      ...(replyToOf(msg) ? { replyTo: replyToOf(msg) } : {}),
       to: msg.to,
       subject: msg.subject,
       text: msg.text,
@@ -196,7 +204,7 @@ export class PostmarkEmailProvider implements EmailProvider {
       headers: this.headers(),
       body: JSON.stringify({
         From: formatSender(senderOf(msg)),
-        ...(msg.replyTo ? { ReplyTo: msg.replyTo } : {}),
+        ...(replyToOf(msg) ? { ReplyTo: replyToOf(msg) } : {}),
         To: msg.to,
         Subject: msg.subject,
         TextBody: msg.text,

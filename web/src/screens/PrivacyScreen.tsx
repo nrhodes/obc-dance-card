@@ -7,6 +7,7 @@
  * who can see what (plan §2 Visibility), and retention/erasure
  * (`docs/ops-runbook.md` "Member erasure").
  */
+import { PRODUCT_NAME, SUPPORT_EMAIL } from '@obc/shared';
 import { useClubs } from '../club/useClub';
 
 export function PrivacyScreen() {
@@ -75,10 +76,18 @@ export function PrivacyScreen() {
         invitations again.
       </p>
 
+      <h2>Who handles it for us</h2>
+      <p>
+        Your details are stored with Google (Firebase). Emails are delivered by Postmark, which
+        sees the address and the message it is delivering. Both keep data outside New Zealand.
+        We don&apos;t track whether you open an email.
+      </p>
+
       <h2>Your choices</h2>
       <p>
         You can update your phone number and notification preferences any time in Profile. To have
-        your personal details erased, or if you have any question about this page, contact the club.
+        your personal details erased, or if you have any question about this page, contact the club. For help with
+        {' '}{PRODUCT_NAME} itself, write to {SUPPORT_EMAIL}.
       </p>
     </div>
   );

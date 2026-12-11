@@ -3,6 +3,7 @@
  * Linked from the main nav. Plain language, short sections, no jargon.
  */
 import { Link } from 'react-router-dom';
+import { PRODUCT_NAME, SUPPORT_EMAIL } from '@obc/shared';
 import { APP_VERSION } from '../lib/appVersion';
 
 export function HelpScreen() {
@@ -72,6 +73,14 @@ export function HelpScreen() {
           Each weekday has a Partner Steward who can help you find a partner by phone. Open{' '}
           <Link to="/programme">Programme</Link>, choose the weekday, and their name is shown at the
           top—look up their phone number in the members list or ask at the club.
+        </p>
+      </div>
+
+      <div className="card">
+        <h2>Something not working?</h2>
+        <p>
+          For a problem with {PRODUCT_NAME} itself—you can&apos;t sign in, or something looks wrong—write to{' '}
+          {SUPPORT_EMAIL}. For anything about the club or a session, ask the club.
         </p>
       </div>
 
