@@ -15,11 +15,18 @@ final class EmailCodeFlow: ObservableObject {
     enum Phase: Equatable { case idle, sending, sent, verifying }
 
     static let resendCooldown: TimeInterval = 60
+    /// The server answered a right code with neither a token nor an
+    /// invitation. It should not happen; say something true rather than crash.
+    static let nothingToSignInTo = "Something went wrong. Please try again."
 
     @Published private(set) var phase: Phase = .idle
     @Published private(set) var errorMessage: String?
     /// Resend is disabled until this instant. nil = never sent.
     @Published private(set) var resendAvailableAt: Date?
+    /// Set when the code was right but the address is not a member yet: it has
+    /// been invited to join these clubs, which is finished in a browser (plan
+    /// §21 B15.1). The caller shows where to go in place of an error.
+    @Published private(set) var invitations: [MemberInvitationOffer]?
 
     func secondsUntilResend(now: Date = Date()) -> Int {
         guard let resendAvailableAt, resendAvailableAt > now else { return 0 }
@@ -52,7 +59,14 @@ final class EmailCodeFlow: ObservableObject {
         errorMessage = nil
         do {
             let result = try await Api.verifyLoginCode(email: email, code: code)
-            return result.token
+            if let token = result.token { return token }
+            phase = .sent
+            if let offers = result.invitations, !offers.isEmpty {
+                invitations = offers
+            } else {
+                errorMessage = Self.nothingToSignInTo
+            }
+            return nil
         } catch {
             errorMessage = ErrorMapper.codeFlow(error)
             phase = .sent
@@ -64,5 +78,6 @@ final class EmailCodeFlow: ObservableObject {
         phase = .idle
         errorMessage = nil
         resendAvailableAt = nil
+        invitations = nil
     }
 }

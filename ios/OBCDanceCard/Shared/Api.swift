@@ -26,8 +26,30 @@ import Foundation
 // MARK: - Result shapes (the subset the UI actually reads)
 
 struct VerifyLoginCodeResult: Decodable {
-    /// Firebase custom token for `signIn(withCustomToken:)`.
-    let token: String
+    /// Firebase custom token for `signIn(withCustomToken:)`. Absent when the
+    /// address belongs to no member yet and has only been invited to join a
+    /// club (plan §21 B15.1).
+    let token: String?
+    /// Invitations to join a club waiting for this address. They are answered
+    /// on the website, not here: the app only says where to go.
+    let invitations: [MemberInvitationOffer]?
+}
+
+/// An invitation to join a club, as the invited person sees it.
+struct MemberInvitationOffer: Decodable, Equatable, Identifiable {
+    let clubId: String
+    let invitationId: String
+    let clubName: String
+    /// The club's address for the site, without a scheme ("example.nz/c/club").
+    let webAddress: String?
+
+    var id: String { "\(clubId)/\(invitationId)" }
+
+    /// Where "Open in browser" goes; nil when the club has no address.
+    var webURL: URL? {
+        guard let webAddress, !webAddress.isEmpty else { return nil }
+        return URL(string: "https://\(webAddress)")
+    }
 }
 
 struct RespondToInviteResult: Decodable {
