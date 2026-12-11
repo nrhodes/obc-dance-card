@@ -247,6 +247,7 @@ jobs:
           echo "LOGIN_CODE_PEPPER=ci-dev-pepper" > firebase/functions/.secret.local
           echo "SMTP_PASS=ci-dev-smtp-pass" >> firebase/functions/.secret.local
           echo "SMTP_USER=ci-dev-smtp-user" >> firebase/functions/.secret.local
+          echo "EMAIL_PROVIDER_KEY=ci-dev-email-key" >> firebase/functions/.secret.local
 
       # Started in the background so the backend install, build and emulator
       # start-up overlap the Xcode build below instead of preceding it. If
@@ -377,6 +378,7 @@ jobs:
           echo "LOGIN_CODE_PEPPER=ci-dev-pepper" > firebase/functions/.secret.local
           echo "SMTP_PASS=ci-dev-smtp-pass" >> firebase/functions/.secret.local
           echo "SMTP_USER=ci-dev-smtp-user" >> firebase/functions/.secret.local
+          echo "EMAIL_PROVIDER_KEY=ci-dev-email-key" >> firebase/functions/.secret.local
 
       - name: Start emulators
         run: nohup npm run emulators > firebase-emulators.out 2>&1 &
