@@ -87,6 +87,7 @@ cp web/.env.example web/.env                                  # emulator default
 echo "LOGIN_CODE_PEPPER=local-dev-pepper" > firebase/functions/.secret.local
 echo "SMTP_PASS=local-dev-smtp-pass" >> firebase/functions/.secret.local
 echo "SMTP_USER=local-dev-smtp-user" >> firebase/functions/.secret.local
+echo "EMAIL_PROVIDER_KEY=local-dev-email-key" >> firebase/functions/.secret.local
 
 npm run build             # builds @obc/shared, which functions/web import
 npm run emulators         # Firestore + Auth + Functions + Hosting on demo-obc (needs --config; see below)
