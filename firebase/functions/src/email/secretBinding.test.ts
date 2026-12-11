@@ -51,7 +51,7 @@ describe('email secret binding — every file that sends email binds EMAIL_SECRE
 
   it('every sender binds EMAIL_SECRETS on its deployed function options', () => {
     const offenders = senders
-      .filter((f) => !/secrets:\s*(\[[^\]]*\.\.\.EMAIL_SECRETS|EMAIL_SECRETS)/.test(f.code))
+      .filter((f) => !/secrets:\s*(\[[^\]]*\.\.\.(EMAIL|SMTP)_SECRETS|(EMAIL|SMTP)_SECRETS)/.test(f.code))
       .map((f) => f.relPath);
     expect(offenders).toEqual([]);
   });

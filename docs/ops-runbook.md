@@ -537,6 +537,22 @@ or the distro package).
   address stops working, the new one starts. Their card is keyed on uid, so it
   survives if the uid is unchanged — for an email change, the member re-links on
   next login. (Detailed procedure TBD in Phase 1.)
+- **Email provider (plan §21 B14.7).** `EMAIL_PROVIDER` in
+  `firebase/functions/.env.<project>` chooses `postmark` or `smtp`; both sets of
+  credentials stay in Secret Manager so either can be selected by a config
+  change and a deploy. Postmark's server token is the `EMAIL_PROVIDER_KEY`
+  secret. If mail stops: look for `email_send_failed` (Postmark; `errorCode` 10
+  is a bad token, 406 an address Postmark has deactivated after a bounce) or
+  `EAUTH` (SMTP: the relay refused the login, which is what happened on
+  2026-12-11 when Google revoked the Gmail app password) in the function logs.
+  The quickest recovery is to fix the secret; the next is to switch
+  `EMAIL_PROVIDER` to the other one.
+- **Changing a secret deploys.** `firebase functions:secrets:set NAME` offers to
+  redeploy every function that binds the secret, straight from the machine it
+  is run on. That is the one path to production that does not pass the
+  `production` approval in GitHub. It changes no code, only the secret's
+  version, but know that it happens. It also prompts for the value, so it must
+  be run in a real terminal.
 - **Suspected split pairing:** run `runPairingSweep` (below) — it reports and
   optionally repairs one-sided/mismatched entries and I9 team mismatches, and
   writes to `auditLog`.
