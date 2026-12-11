@@ -2,7 +2,8 @@
  * Notifications feed (`/notifications`, plan Phase 3b task, deliverable 4,
  * §11). Newest 50 notifications; unread ones are styled distinctly; tapping
  * one marks it read (a direct Firestore write, `notifications/markRead.ts`) and follows its `data` deep
- * link (`sessionId` + `year` → the session page; `inviteId` → Invites).
+ * link (`sessionId` + `year` → the session page; `inviteId` → Invites; an
+ * invitation to join the club → where it is dealt with, plan §21 B15.1).
  * "Mark all read" marks every currently-unread one in the same way.
  */
 import { useState } from 'react';
@@ -14,6 +15,19 @@ import { formatDateTimeNZ } from '../lib/format';
 import { SubscriptionError } from '../components/SubscriptionError';
 
 function deepLinkFor(notification: Notification): string | null {
+  // Someone invited to join the club: admins go to where they approve, the
+  // member who invited them to where their invitations are listed.
+  switch (notification.type) {
+    case 'member_invitation_waiting':
+      return '/admin/members?tab=waiting';
+    case 'member_reactivation_requested':
+      return '/admin/members';
+    case 'member_invitation_joined':
+    case 'member_invitation_closed':
+      return '/members';
+    default:
+      break;
+  }
   const { sessionId, year, inviteId } = notification.data;
   if (sessionId && year) return `/session/${year}/${sessionId}`;
   if (inviteId) return '/invites';

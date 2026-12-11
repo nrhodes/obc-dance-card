@@ -105,6 +105,26 @@ describe('NotificationsScreen', () => {
     expect(navigateMock).toHaveBeenCalledWith('/invites');
   });
 
+  // Plan §21 B15.1: a notice about someone invited to join leads to where it is dealt with.
+  it.each([
+    ['member_invitation_waiting', '/admin/members?tab=waiting'],
+    ['member_reactivation_requested', '/admin/members'],
+    ['member_invitation_joined', '/members'],
+    ['member_invitation_closed', '/members'],
+  ] as const)('follows a %s notification to %s', async (type, target) => {
+    markNotificationsReadMock.mockResolvedValueOnce({ ok: true });
+    notificationsFixture = {
+      notifications: [notification({ id: 'n3', type, title: 'About an invitation', data: { clubId: 'c1', invitationId: 'inv1' } })],
+      unreadCount: 1,
+      loading: false,
+    };
+    const user = userEvent.setup();
+    renderScreen();
+
+    await user.click(screen.getByText('About an invitation'));
+    expect(navigateMock).toHaveBeenCalledWith(target);
+  });
+
   it('marks all unread as read', async () => {
     markNotificationsReadMock.mockResolvedValueOnce({ ok: true });
     notificationsFixture = {

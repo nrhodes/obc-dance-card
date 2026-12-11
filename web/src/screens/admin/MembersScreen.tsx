@@ -6,6 +6,7 @@
  * §21 B15.1: members' invitations for an admin to approve, with a count).
  */
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { MembersImportScreen } from './MembersImportScreen';
 import { MembersTable } from './MembersTable';
 import { WaitingToJoin } from './WaitingToJoin';
@@ -14,7 +15,9 @@ import { useOpenMemberInvitations } from '../../memberInvitations/useOpenMemberI
 type Tab = 'members' | 'waiting' | 'import';
 
 export function MembersScreen() {
-  const [tab, setTab] = useState<Tab>('members');
+  // `?tab=waiting` is where a "waiting to join" notification lands.
+  const [searchParams] = useSearchParams();
+  const [tab, setTab] = useState<Tab>(searchParams.get('tab') === 'waiting' ? 'waiting' : 'members');
   // Counted here so the tab says how many need an admin before it is opened.
   const waiting = useOpenMemberInvitations(true).invitations.filter((i) => !i.approvedAt).length;
 
