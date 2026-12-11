@@ -89,7 +89,9 @@ function WaitingRow({ invitation }: { invitation: MemberInvitation }) {
             <>
               {' '}
               · says {GRADE_LABELS[accepted.grade]}
-              {accepted.phone ? ` · ${accepted.phone}` : ''}
+              {' · '}
+              {/* What an admin checks against the club's printed programme (Neil, 2026-12-12). */}
+              {accepted.phone ? <strong>Phone {accepted.phone}</strong> : 'No phone given'}
               {accepted.nzbNumber ? ` · NZ Bridge ${accepted.nzbNumber}` : ''}
             </>
           )}{' '}
@@ -100,33 +102,31 @@ function WaitingRow({ invitation }: { invitation: MemberInvitation }) {
       ) : (
         <div>Not accepted yet</div>
       )}
-      {invitation.approvedAt ? (
-        <div role="status">Approved {day(invitation.approvedAt)}—they join as soon as they accept.</div>
-      ) : (
-        <div className="actions-row">
-          {invitation.acceptedAt && (
-            <span className="field field-inline">
-              <label htmlFor={`waiting-grade-${invitation.id}`}>Grade</label>
-              <select
-                id={`waiting-grade-${invitation.id}`}
-                value={chosenGrade ?? 'Unknown'}
-                onChange={(e) => setGrade(e.target.value as MemberGrade)}
-                disabled={busy}
-              >
-                {MEMBER_GRADES.map((g) => (
-                  <option key={g} value={g}>
-                    {GRADE_LABELS[g]}
-                  </option>
-                ))}
-              </select>
-            </span>
-          )}
+      {invitation.approvedAt && <div role="status">Approved {day(invitation.approvedAt)}—they join as soon as they accept.</div>}
+      {/* One row, the grade's label beside its menu, so Approve and Decline sit level and the same height. */}
+      <div className="actions-row actions-row-level">
+        {!invitation.approvedAt && invitation.acceptedAt && (
+          <span className="field-inline">
+            <label htmlFor={`waiting-grade-${invitation.id}`}>Grade</label>
+            <select
+              id={`waiting-grade-${invitation.id}`}
+              value={chosenGrade ?? 'Unknown'}
+              onChange={(e) => setGrade(e.target.value as MemberGrade)}
+              disabled={busy}
+            >
+              {MEMBER_GRADES.map((g) => (
+                <option key={g} value={g}>
+                  {GRADE_LABELS[g]}
+                </option>
+              ))}
+            </select>
+          </span>
+        )}
+        {!invitation.approvedAt && (
           <button type="button" className="button button-primary" disabled={busy} aria-label={`Approve ${name}`} onClick={() => void decide(true)}>
             Approve
           </button>
-        </div>
-      )}
-      <div className="actions-row">
+        )}
         <button type="button" className="button button-secondary" disabled={busy} aria-label={`Decline ${name}`} onClick={() => setDeclining(true)}>
           Decline
         </button>

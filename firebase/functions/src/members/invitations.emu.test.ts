@@ -77,6 +77,7 @@ const accept = (invitationId: string, ticket: string, extra: Partial<RespondToMe
       firstName: 'Patricia',
       lastName: 'Partner',
       grade: 'Junior',
+      phone: '021 555 0199',
       ...extra,
     }),
   );

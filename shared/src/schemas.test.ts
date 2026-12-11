@@ -331,12 +331,20 @@ describe('members invite members (plan §21 B15.1)', () => {
     expect(() => InviteMemberInputSchema.parse({ ...base, firstName: ' ' })).toThrow();
   });
 
-  it('accepting needs a name and a grade; declining needs neither', () => {
+  it('accepting needs a name, a phone number and a grade; declining needs none of them', () => {
     const answer = { clubId: 'orewa', invitationId: 'i1', ticket: 'a'.repeat(64) };
     expect(() => RespondToMemberInvitationInputSchema.parse({ ...answer, accept: false })).not.toThrow();
     expect(() => RespondToMemberInvitationInputSchema.parse({ ...answer, accept: true })).toThrow();
     expect(() =>
       RespondToMemberInvitationInputSchema.parse({ ...answer, accept: true, firstName: 'Pat', lastName: 'Partner', grade: 'Unknown' }),
+    ).toThrow();
+    expect(() =>
+      RespondToMemberInvitationInputSchema.parse({ ...answer, accept: true, firstName: 'Pat', lastName: 'Partner', grade: 'Unknown', phone: ' ' }),
+    ).toThrow();
+    expect(() =>
+      RespondToMemberInvitationInputSchema.parse({
+        ...answer, accept: true, firstName: 'Pat', lastName: 'Partner', grade: 'Unknown', phone: '021 555 0100',
+      }),
     ).not.toThrow();
   });
 

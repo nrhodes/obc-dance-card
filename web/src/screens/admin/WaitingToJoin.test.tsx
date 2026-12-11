@@ -73,6 +73,7 @@ describe('WaitingToJoin (plan B15.1)', () => {
     const row = screen.getByText('Patricia Jones').closest('li')!;
     expect(row.textContent).toContain('Invited by Alex Smith, Jo Brown');
     expect(row.textContent).toContain('says Not sure');
+    expect(row.textContent).toContain('Phone 021 555 0100');
     expect(row.textContent).toContain('NZ Bridge 12345');
     // Already searched for their number, so the admin lands on the person.
     expect(within(row).getByRole('link', { name: 'Look up on NZ Bridge' }).getAttribute('href')).toBe(
