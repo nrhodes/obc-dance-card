@@ -7,5 +7,11 @@
  */
 export const PRODUCT_NAME = 'Bridge Programme';
 
+/**
+ * Where anyone writes for help with the programme itself, as opposed to a
+ * club matter (plan §21 B14.7). Forwarded by hand at the registrar.
+ */
+export const SUPPORT_EMAIL = 'support@bridgeprogramme.nz';
+
 /** For places with room for about a dozen characters (a home-screen icon label). */
 export const PRODUCT_SHORT_NAME = 'Programme';
