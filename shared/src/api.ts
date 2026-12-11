@@ -10,7 +10,7 @@
 
 import type { MemberImportReport, ProgrammeImportReport } from './csv.js';
 import type { Weekday } from './enums.js';
-import type { Club, AuditLogEntry, Entry, IntegrityViolation, Invite, Member, Notification, Series, Session, Team, Visitor, WeekdayProgramme } from './models.js';
+import type { Club, AuditLogEntry, Entry, IntegrityViolation, Invite, Member, MemberInvitation, Notification, Series, Session, Team, Visitor, WeekdayProgramme } from './models.js';
 import type { Id, IsoDate } from './primitives.js';
 
 export type {
@@ -71,6 +71,11 @@ export type {
   UpdateWeekdayInput,
   UpdateWeekdayPatch,
   VerifyLoginCodeInput,
+  InviteMemberInput,
+  WithdrawMemberInvitationInput,
+  DecideMemberInvitationInput,
+  RespondToMemberInvitationInput,
+  SetMemberInvitesInput,
 } from './schemas.js';
 
 /* ----------------------------- auth: email code --------------------------- */
@@ -80,9 +85,76 @@ export interface RequestLoginCodeResult {
   ok: true;
 }
 
+/**
+ * A correct code proves the address. What comes back depends on who it
+ * belongs to (plan §21 B15.1):
+ *  - an active member: `token`;
+ *  - someone invited to a club who is not a member of any: `ticket` and
+ *    `invitations`, and no `token` (they have no account yet);
+ *  - a member of one club invited to another: all three.
+ */
 export interface VerifyLoginCodeResult {
-  /** Firebase custom token for `signInWithCustomToken`. */
-  token: string;
+  /** Firebase custom token for `signInWithCustomToken`. Absent for someone who is not yet a member anywhere. */
+  token?: string;
+  /** Good for 15 minutes; passed to `respondToMemberInvitation`. Present with `invitations`. */
+  ticket?: string;
+  /** Every club with an open invitation to this address. */
+  invitations?: MemberInvitationOffer[];
+}
+
+/** An invitation as the invited person sees it: the club and who invited them, nothing more. */
+export interface MemberInvitationOffer {
+  clubId: Id;
+  invitationId: Id;
+  clubName: string;
+  /** The club's address for the site, without a scheme ("example.nz/c/club"); for a client that sends them to a browser. */
+  webAddress?: string;
+  inviterNames: string[];
+  /** As the inviter typed them; the person may correct them. */
+  firstName: string;
+  lastName: string;
+  /** `waitingForClub`: already accepted, nothing more for them to do. */
+  state: 'toAnswer' | 'waitingForClub';
+}
+
+/* ------------------ members invite members (plan §21 B15.1) --------------- */
+
+export interface InviteMemberResult {
+  /**
+   * `sent`: a new invitation. `addedToExisting`: the person had already been
+   * invited; the caller's name was added and no second email went out.
+   * `alreadyMember`: they are an active member of this club already.
+   * `reactivationRequested`: they are a deactivated member; the admins were asked.
+   * Never says anything about another club.
+   */
+  outcome: 'sent' | 'addedToExisting' | 'alreadyMember' | 'reactivationRequested';
+  invitation?: MemberInvitation;
+  /** Present when `book` was asked for: whether the visitor booking was made, and if not, why. */
+  booking?: { booked: boolean; reason?: string };
+}
+
+export interface WithdrawMemberInvitationResult {
+  ok: true;
+}
+
+export interface DecideMemberInvitationResult {
+  invitation: MemberInvitation;
+  /** True when this decision completed it and the person is now a member. */
+  joined: boolean;
+}
+
+export interface RespondToMemberInvitationResult {
+  /**
+   * `joined`: an admin had already approved, so they are a member now.
+   * `waiting`: accepted; an admin has yet to confirm. `declined`: they said no.
+   */
+  outcome: 'joined' | 'waiting' | 'declined';
+  /** With `joined`, for someone not signed in: a custom token to sign them straight in. */
+  token?: string;
+}
+
+export interface SetMemberInvitesResult {
+  club: Club;
 }
 
 /* ------------------------------- ical feed (plan §21 B1) ----------------- */

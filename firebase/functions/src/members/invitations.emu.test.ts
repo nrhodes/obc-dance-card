@@ -1,0 +1,461 @@
+process.env.LOGIN_CODE_PEPPER = 'test-pepper';
+process.env.NODE_ENV = 'test';
+process.env.WEB_APP_BASE_URL = 'https://site.example';
+
+import { randomUUID } from 'node:crypto';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  DEFAULT_NOTIFICATION_PREFS,
+  clubPaths,
+  paths,
+  type DecideMemberInvitationInput,
+  type Entry,
+  type InviteMemberInput,
+  type Member,
+  type MemberInvitation,
+  type MemberInvitationDetails,
+  type RequestLoginCodeInput,
+  type RespondToMemberInvitationInput,
+  type SetMemberInvitesInput,
+  type UserDoc,
+  type VerifyLoginCodeInput,
+  type VerifyLoginCodeResult,
+  type WithdrawMemberInvitationInput,
+} from '@obc/shared';
+import { auth, db } from '../lib/admin.js';
+import { EMULATOR_OUTBOX } from '../email/provider.js';
+import { requestLoginCodeHandler, verifyLoginCodeHandler } from '../auth/emailCode.js';
+import { cp, fakeCallableRequest, makeMember, makeProgramme, notificationsFor, sessionInFuture } from '../testing/fixtures.js';
+import {
+  INVITES_PER_DAY,
+  decideMemberInvitationHandler,
+  inviteMemberHandler,
+  respondToMemberInvitationHandler,
+  setMemberInvitesHandler,
+  withdrawMemberInvitationHandler,
+} from './invitations.js';
+
+const run = randomUUID().slice(0, 8);
+let n = 0;
+/** A fresh address each time, so tests never see each other's invitations. */
+const address = (tag: string) => `inv-${tag}-${run}-${++n}@example.org`;
+
+async function wipe(collection: string): Promise<void> {
+  const snap = await db.collection(collection).get();
+  await Promise.all(snap.docs.map((d) => d.ref.delete()));
+}
+
+interface OutboxEmail {
+  to: string;
+  subject: string;
+  text: string;
+}
+async function emailsTo(to: string): Promise<OutboxEmail[]> {
+  const snap = await db.collection(EMULATOR_OUTBOX).where('to', '==', to).get();
+  return snap.docs.map((d) => d.data() as OutboxEmail);
+}
+
+const invite = (uid: string, email: string, extra: Partial<InviteMemberInput> = {}) =>
+  inviteMemberHandler(
+    fakeCallableRequest<InviteMemberInput>({ firstName: 'Pat', lastName: 'Partner', email, ...extra }, { uid }),
+  );
+
+const decide = (uid: string, invitationId: string, approve: boolean, extra: Partial<DecideMemberInvitationInput> = {}) =>
+  decideMemberInvitationHandler(
+    fakeCallableRequest<DecideMemberInvitationInput>({ invitationId, approve, ...extra }, { uid }),
+  );
+
+const accept = (invitationId: string, ticket: string, extra: Partial<RespondToMemberInvitationInput> = {}) =>
+  respondToMemberInvitationHandler(
+    fakeCallableRequest<RespondToMemberInvitationInput>({
+      invitationId,
+      ticket,
+      accept: true,
+      firstName: 'Patricia',
+      lastName: 'Partner',
+      grade: 'Junior',
+      ...extra,
+    }),
+  );
+
+/** The invitee's side of sign-in: ask for a code, read it from the local outbox, type it in. */
+async function signInByCode(email: string): Promise<VerifyLoginCodeResult> {
+  await wipe('rateLimits');
+  await requestLoginCodeHandler(fakeCallableRequest<RequestLoginCodeInput>({ email }, { club: false }));
+  const codes = (await emailsTo(email)).map((e) => /sign-in code is: (\d{6})/.exec(e.text)?.[1]).filter(Boolean);
+  expect(codes.length).toBeGreaterThan(0);
+  // Each request overwrites the stored code, so only the newest works; try them all.
+  let last: unknown;
+  for (const code of codes.reverse()) {
+    try {
+      return await verifyLoginCodeHandler(fakeCallableRequest<VerifyLoginCodeInput>({ email, code: code! }, { club: false }));
+    } catch (err) {
+      last = err;
+    }
+  }
+  throw last;
+}
+
+async function invitation(id: string): Promise<MemberInvitation> {
+  return (await db.doc(cp.memberInvitation(id)).get()).data() as MemberInvitation;
+}
+
+let admin: string;
+
+beforeAll(async () => {
+  admin = await makeMember(address('admin'), { role: 'admin', firstName: 'Ada', lastName: 'Admin' });
+  await setMemberInvitesHandler(fakeCallableRequest<SetMemberInvitesInput>({ mode: 'approval' }, { uid: admin }));
+});
+
+beforeEach(async () => {
+  await wipe('rateLimits');
+});
+
+describe('setMemberInvites', () => {
+  it('is off until an admin of the club turns it on, and only an admin may', async () => {
+    const other = clubPaths(`inv-off-${run}`);
+    const now = new Date().toISOString();
+    await db.doc(paths.club(other.clubId)).set({
+      id: other.clubId, name: 'Elsewhere Bridge Club', shortName: 'Elsewhere', timezone: 'Pacific/Auckland', status: 'active', createdAt: now, updatedAt: now,
+    });
+    const user = await auth.createUser({ email: address('elsewhere') });
+    await db.doc(other.member(user.uid)).set({
+      id: user.uid, firstName: 'Eve', lastName: 'Elsewhere', phone: '', grade: 'Open', role: 'member', cohort: 'club', active: true, createdAt: now, updatedAt: now,
+    });
+    await expect(
+      inviteMemberHandler(
+        fakeCallableRequest<InviteMemberInput>(
+          { clubId: other.clubId, firstName: 'A', lastName: 'B', email: address('x') },
+          { uid: user.uid },
+        ),
+      ),
+    ).rejects.toMatchObject({ code: 'failed-precondition' });
+
+    const member = await makeMember(address('plain'));
+    await expect(
+      setMemberInvitesHandler(fakeCallableRequest<SetMemberInvitesInput>({ mode: 'off' }, { uid: member })),
+    ).rejects.toMatchObject({ code: 'permission-denied' });
+  });
+
+  it('cannot be turned on for a club with no address to send people to', async () => {
+    const saved = process.env.WEB_APP_BASE_URL;
+    delete process.env.WEB_APP_BASE_URL;
+    try {
+      await db.doc(paths.club(cp.clubId)).update({ memberInvites: 'off' });
+      await expect(
+        setMemberInvitesHandler(fakeCallableRequest<SetMemberInvitesInput>({ mode: 'approval' }, { uid: admin })),
+      ).rejects.toMatchObject({ code: 'failed-precondition' });
+    } finally {
+      process.env.WEB_APP_BASE_URL = saved;
+      await db.doc(paths.club(cp.clubId)).update({ memberInvites: 'approval' });
+    }
+  });
+});
+
+describe('inviteMember', () => {
+  it('writes the invitation, emails the person once with no link, and creates no account', async () => {
+    const inviter = await makeMember(address('inviter'), { firstName: 'Ian', lastName: 'Inviter' });
+    const email = address('new');
+    const result = await invite(inviter, email);
+
+    expect(result.outcome).toBe('sent');
+    const stored = await invitation(result.invitation!.id);
+    expect(stored).toMatchObject({ emailLower: email, firstName: 'Pat', lastName: 'Partner', inviterMemberIds: [inviter], status: 'open' });
+    expect(new Date(stored.expiresAt).getTime()).toBeGreaterThan(Date.now() + 29 * 86_400_000);
+
+    const sent = await emailsTo(email);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.subject).toContain('Ian Inviter has invited you to join');
+    expect(sent[0]!.text).toContain(`site.example/c/${cp.clubId}`);
+    expect(sent[0]!.text).not.toMatch(/https?:\/\//);
+    expect(sent[0]!.text).toContain("Don't email me again");
+
+    await expect(auth.getUserByEmail(email)).rejects.toBeTruthy();
+  });
+
+  it('adds a second inviter to the same invitation without a second email', async () => {
+    const first = await makeMember(address('first'));
+    const second = await makeMember(address('second'));
+    const email = address('twice');
+    const a = await invite(first, email);
+    const b = await invite(second, email);
+
+    expect(b.outcome).toBe('addedToExisting');
+    expect(b.invitation!.id).toBe(a.invitation!.id);
+    expect((await invitation(a.invitation!.id)).inviterMemberIds).toEqual([first, second]);
+    expect(await emailsTo(email)).toHaveLength(1);
+    // Asking again changes nothing.
+    expect((await invite(second, email)).outcome).toBe('addedToExisting');
+    expect((await invitation(a.invitation!.id)).inviterMemberIds).toEqual([first, second]);
+  });
+
+  it('says so when the person is already a member here, and asks the admins when they are deactivated', async () => {
+    const inviter = await makeMember(address('inviter'));
+    const memberEmail = address('member');
+    await makeMember(memberEmail);
+    expect(await invite(inviter, memberEmail)).toEqual({ outcome: 'alreadyMember' });
+
+    const goneEmail = address('gone');
+    const gone = await makeMember(goneEmail, { active: false, firstName: 'Gus', lastName: 'Gone' });
+    expect(await invite(inviter, goneEmail)).toEqual({ outcome: 'reactivationRequested' });
+    expect(await emailsTo(goneEmail)).toHaveLength(0);
+    const asked = await notificationsFor(admin, 'member_reactivation_requested');
+    expect(asked.some((x) => x.data.memberId === gone && x.body.includes('Gus Gone'))).toBe(true);
+  });
+
+  it('invites a member of ANOTHER club like anyone else, revealing nothing', async () => {
+    const other = clubPaths(`inv-other-${run}`);
+    const now = new Date().toISOString();
+    await db.doc(paths.club(other.clubId)).set({
+      id: other.clubId, name: 'Other Bridge Club', shortName: 'Other', timezone: 'Pacific/Auckland', status: 'active', createdAt: now, updatedAt: now,
+    });
+    const email = address('elsewhere');
+    const user = await auth.createUser({ email, emailVerified: true });
+    await db.doc(other.member(user.uid)).set({
+      id: user.uid, firstName: 'Olive', lastName: 'Other', phone: '', email, grade: 'Open', role: 'member', cohort: 'club', active: true, createdAt: now, updatedAt: now,
+    });
+    await db.doc(paths.userPrivate(user.uid)).set({
+      id: user.uid, emailLower: email, notificationPrefs: DEFAULT_NOTIFICATION_PREFS, devices: [], hasPassword: false, createdAt: now, updatedAt: now,
+    });
+    await db.doc(paths.user(user.uid)).set({ id: user.uid, clubIds: [other.clubId], updatedAt: now });
+
+    const inviter = await makeMember(address('inviter'));
+    const result = await invite(inviter, email);
+    expect(result.outcome).toBe('sent');
+
+    // They are signed in as usual AND shown the invitation.
+    const signedIn = await signInByCode(email);
+    expect(signedIn.token).toBeTruthy();
+    expect(signedIn.invitations).toHaveLength(1);
+
+    await decide(admin, result.invitation!.id, true);
+    const answer = await accept(result.invitation!.id, signedIn.ticket!);
+    expect(answer.outcome).toBe('joined');
+    const userDoc = (await db.doc(paths.user(user.uid)).get()).data() as UserDoc;
+    expect([...userDoc.clubIds].sort()).toEqual([cp.clubId, other.clubId].sort());
+    expect(((await db.doc(cp.member(user.uid)).get()).data() as Member).active).toBe(true);
+  }, 20_000);
+
+  it(`allows ${INVITES_PER_DAY} new invitations a day and leaves nothing behind for the one refused`, async () => {
+    const inviter = await makeMember(address('busy'));
+    for (let i = 0; i < INVITES_PER_DAY; i++) expect((await invite(inviter, address('many'))).outcome).toBe('sent');
+    const refused = address('toomany');
+    await expect(invite(inviter, refused)).rejects.toMatchObject({ code: 'resource-exhausted' });
+    const left = await db.collection(cp.memberInvitations()).where('emailLower', '==', refused).get();
+    expect(left.empty).toBe(true);
+    expect(await emailsTo(refused)).toHaveLength(0);
+  });
+
+  it('is not available to the App Store review cohort', async () => {
+    const reviewer = await makeMember(address('review'), { cohort: 'review' });
+    await expect(invite(reviewer, address('x'))).rejects.toMatchObject({ code: 'permission-denied' });
+  });
+
+  it('can book the person as a visitor for a session, and still invites when the booking is refused', async () => {
+    const inviter = await makeMember(address('booker'), { firstName: 'Bo', lastName: 'Booker' });
+    const prog = await makeProgramme({ dates: [sessionInFuture('monday')] });
+    const sessionId = prog.sessionIds[0]!;
+    const email = address('booked');
+
+    const result = await invite(inviter, email, { book: { year: prog.year, sessionId } });
+    expect(result.outcome).toBe('sent');
+    expect(result.booking).toEqual({ booked: true });
+    expect((await invitation(result.invitation!.id)).bookedSessionId).toBe(sessionId);
+
+    const entries = await db.collection(cp.entries()).where('memberId', '==', inviter).get();
+    const entry = entries.docs[0]!.data() as Entry;
+    expect(entry.status).toBe('confirmed');
+    expect(entry.partner).toMatchObject({ kind: 'visitor', displayName: 'Pat Partner' });
+    const sent = await emailsTo(email);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.text).toMatch(/Bo Booker has put you down as their partner on Monday \d+ \w+\./);
+
+    // Already booked for that session: the second person is invited, not booked.
+    const second = await invite(inviter, address('booked2'), { book: { year: prog.year, sessionId } });
+    expect(second.outcome).toBe('sent');
+    expect(second.booking?.booked).toBe(false);
+    expect(second.booking?.reason).toBeTruthy();
+
+    // On joining, the visitor booking stays as it is and the inviter is told to invite them.
+    const signedIn = await signInByCode(email);
+    await accept(result.invitation!.id, signedIn.ticket!);
+    await decide(admin, result.invitation!.id, true);
+    expect((await notificationsFor(inviter, 'visitor_promoted')).length).toBe(1);
+    const after = (await db.doc(cp.entry(entry.id)).get()).data() as Entry;
+    expect(after.partner).toMatchObject({ kind: 'visitor' });
+  }, 20_000);
+});
+
+describe('accepting and approving, in either order', () => {
+  it('accept, then approve: nobody is a member until the admin approves', async () => {
+    const inviter = await makeMember(address('inviter'));
+    const email = address('later');
+    const { invitation: sent } = await invite(inviter, email);
+    const id = sent!.id;
+
+    const signedIn = await signInByCode(email);
+    expect(signedIn.token).toBeUndefined();
+    expect(signedIn.invitations).toEqual([
+      expect.objectContaining({ clubId: cp.clubId, invitationId: id, firstName: 'Pat', lastName: 'Partner', state: 'toAnswer', webAddress: `site.example/c/${cp.clubId}` }),
+    ]);
+    expect(signedIn.invitations![0]!.inviterNames).toEqual(['Test Member']);
+
+    const answer = await accept(id, signedIn.ticket!, { phone: '021 555 0100', nzbNumber: '31684' });
+    expect(answer).toEqual({ outcome: 'waiting' });
+    await expect(auth.getUserByEmail(email)).rejects.toBeTruthy();
+
+    // What they told the club is in the admins-only record, not on the invitation.
+    const stored = await invitation(id);
+    expect(stored.acceptedAt).toBeTruthy();
+    expect(JSON.stringify(stored)).not.toContain('021 555 0100');
+    expect(JSON.stringify(stored)).not.toContain('31684');
+    const details = (await db.doc(cp.memberInvitationDetails(id)).get()).data() as MemberInvitationDetails;
+    expect(details.accepted).toEqual({ firstName: 'Patricia', lastName: 'Partner', grade: 'Junior', phone: '021 555 0100', nzbNumber: '31684' });
+    expect((await notificationsFor(admin, 'member_invitation_waiting')).some((x) => x.data.invitationId === id)).toBe(true);
+
+    // Signing in again while waiting shows that, and offers nothing to do.
+    const again = await signInByCode(email);
+    expect(again.token).toBeUndefined();
+    expect(again.invitations![0]!.state).toBe('waitingForClub');
+    await expect(accept(id, again.ticket!)).rejects.toMatchObject({ code: 'failed-precondition' });
+
+    const decided = await decide(admin, id, true, { grade: 'Intermediate' });
+    expect(decided.joined).toBe(true);
+    expect(decided.invitation.status).toBe('joined');
+
+    const user = await auth.getUserByEmail(email);
+    const member = (await db.doc(cp.member(user.uid)).get()).data() as Member;
+    expect(member).toMatchObject({ firstName: 'Patricia', lastName: 'Partner', phone: '021 555 0100', grade: 'Intermediate', nzbNumber: '31684', role: 'member', cohort: 'club', active: true });
+    expect(((await db.doc(paths.user(user.uid)).get()).data() as UserDoc).clubIds).toEqual([cp.clubId]);
+    expect((await notificationsFor(inviter, 'member_invitation_joined')).length).toBe(1);
+    expect((await emailsTo(email)).some((e) => e.subject.startsWith("You're in"))).toBe(true);
+
+    // They can now sign in like any member, and the invitation is not offered again.
+    const member2 = await signInByCode(email);
+    expect(member2.token).toBeTruthy();
+    expect(member2.invitations).toBeUndefined();
+  }, 30_000);
+
+  it('approve, then accept: it completes the moment they accept, and signs them in', async () => {
+    const inviter = await makeMember(address('inviter'));
+    const email = address('sooner');
+    const { invitation: sent } = await invite(inviter, email);
+    const id = sent!.id;
+
+    const early = await decide(admin, id, true);
+    expect(early.joined).toBe(false);
+    await expect(auth.getUserByEmail(email)).rejects.toBeTruthy();
+    await expect(decide(admin, id, true)).rejects.toMatchObject({ code: 'failed-precondition' });
+
+    const signedIn = await signInByCode(email);
+    const answer = await accept(id, signedIn.ticket!);
+    expect(answer.outcome).toBe('joined');
+    expect(answer.token).toBeTruthy();
+
+    const user = await auth.getUserByEmail(email);
+    // No grade from the admin, so the person's own answer stands.
+    expect(((await db.doc(cp.member(user.uid)).get()).data() as Member).grade).toBe('Junior');
+    // They were told on screen; no "You're in" email on top.
+    expect((await emailsTo(email)).some((e) => e.subject.startsWith("You're in"))).toBe(false);
+  }, 20_000);
+});
+
+describe('declining, withdrawing and stopping emails', () => {
+  it('an admin decline tells the inviters; the invitee hears only if they had accepted', async () => {
+    const inviter = await makeMember(address('inviter'));
+    const ignored = address('ignored');
+    const a = await invite(inviter, ignored);
+    const closed = await decide(admin, a.invitation!.id, false);
+    expect(closed.invitation.status).toBe('declinedByAdmin');
+    expect(await emailsTo(ignored)).toHaveLength(1); // the invitation itself, nothing more
+    expect((await notificationsFor(inviter, 'member_invitation_closed')).length).toBe(1);
+    await expect(decide(admin, a.invitation!.id, true)).rejects.toMatchObject({ code: 'failed-precondition' });
+
+    const keen = address('keen');
+    const b = await invite(inviter, keen);
+    const signedIn = await signInByCode(keen);
+    await accept(b.invitation!.id, signedIn.ticket!);
+    await decide(admin, b.invitation!.id, false);
+    const closing = (await emailsTo(keen)).filter((e) => e.text.includes('did not confirm your membership'));
+    expect(closing).toHaveLength(1);
+    await expect(auth.getUserByEmail(keen)).rejects.toBeTruthy();
+    // A closed invitation no longer gets them a code.
+    await expect(signInByCode(keen)).rejects.toBeTruthy();
+  }, 30_000);
+
+  it('withdrawing removes only that inviter; the last one closes it; a stranger cannot', async () => {
+    const first = await makeMember(address('first'));
+    const second = await makeMember(address('second'));
+    const stranger = await makeMember(address('stranger'));
+    const { invitation: sent } = await invite(first, address('shared'));
+    const id = sent!.id;
+    await invite(second, sent!.emailLower);
+    const withdraw = (uid: string) =>
+      withdrawMemberInvitationHandler(fakeCallableRequest<WithdrawMemberInvitationInput>({ invitationId: id }, { uid }));
+
+    await expect(withdraw(stranger)).rejects.toMatchObject({ code: 'not-found' });
+    await withdraw(first);
+    expect(await invitation(id)).toMatchObject({ status: 'open', inviterMemberIds: [second] });
+    await withdraw(second);
+    expect((await invitation(id)).status).toBe('withdrawn');
+    await expect(withdraw(second)).rejects.toMatchObject({ code: 'failed-precondition' });
+  });
+
+  it('"I\'m not a member" closes it, and "Don\'t email me again" stops later invitation emails silently', async () => {
+    const inviter = await makeMember(address('inviter'));
+    const other = await makeMember(address('other'));
+    const email = address('no-thanks');
+    const { invitation: sent } = await invite(inviter, email);
+    const signedIn = await signInByCode(email);
+    const answer = await respondToMemberInvitationHandler(
+      fakeCallableRequest<RespondToMemberInvitationInput>({
+        invitationId: sent!.id, ticket: signedIn.ticket!, accept: false, stopEmails: true,
+      }),
+    );
+    expect(answer).toEqual({ outcome: 'declined' });
+    expect((await invitation(sent!.id)).status).toBe('declinedByInvitee');
+
+    const before = (await emailsTo(email)).length;
+    const next = await invite(other, email);
+    // The inviter cannot tell: same answer, and the invitation exists.
+    expect(next.outcome).toBe('sent');
+    expect((await emailsTo(email)).length).toBe(before);
+  }, 20_000);
+});
+
+describe('respondToMemberInvitation: who may answer', () => {
+  it('needs a live ticket for the invited address', async () => {
+    const inviter = await makeMember(address('inviter'));
+    const mine = address('mine');
+    const theirs = address('theirs');
+    const a = await invite(inviter, mine);
+    const b = await invite(inviter, theirs);
+    const signedIn = await signInByCode(mine);
+
+    // No ticket and no session.
+    await expect(
+      respondToMemberInvitationHandler(
+        fakeCallableRequest<RespondToMemberInvitationInput>({ invitationId: a.invitation!.id, accept: false }),
+      ),
+    ).rejects.toMatchObject({ code: 'unauthenticated' });
+    // A made-up ticket.
+    await expect(accept(a.invitation!.id, 'f'.repeat(64))).rejects.toMatchObject({ code: 'permission-denied' });
+    // A real ticket, someone else's invitation: indistinguishable from one that does not exist.
+    await expect(accept(b.invitation!.id, signedIn.ticket!)).rejects.toMatchObject({ code: 'not-found' });
+    // An expired ticket.
+    const tickets = await db.collection(paths.memberInvitationTickets()).where('emailLower', '==', mine).get();
+    await Promise.all(tickets.docs.map((d) => d.ref.update({ expiresAt: new Date(Date.now() - 1000).toISOString() })));
+    await expect(accept(a.invitation!.id, signedIn.ticket!)).rejects.toMatchObject({ code: 'permission-denied' });
+  }, 20_000);
+
+  it('an invitation past its expiry is not open, even before the nightly job closes it', async () => {
+    const inviter = await makeMember(address('inviter'));
+    const email = address('stale');
+    const { invitation: sent } = await invite(inviter, email);
+    const signedIn = await signInByCode(email);
+    await db.doc(cp.memberInvitation(sent!.id)).update({ expiresAt: new Date(Date.now() - 1000).toISOString() });
+    await expect(accept(sent!.id, signedIn.ticket!)).rejects.toMatchObject({ code: 'failed-precondition' });
+    await expect(decide(admin, sent!.id, true)).rejects.toMatchObject({ code: 'failed-precondition' });
+    await expect(signInByCode(email)).rejects.toBeTruthy();
+  }, 20_000);
+});

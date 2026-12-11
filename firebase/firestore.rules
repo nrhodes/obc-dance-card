@@ -147,6 +147,23 @@ service cloud.firestore {
         allow write: if false; // sending / responding / cancelling all go through callables.
       }
 
+      /* --------------------- memberInvitations ---------------------- */
+
+      // An invitation to join the club (plan §21 B15.1): what an inviter typed
+      // and how it stands. The club's admins, and the members who sent it.
+      match /memberInvitations/{id} {
+        allow read: if isClubAdmin(clubId)
+          || (isMemberOf(clubId) && request.auth.uid in resource.data.inviterMemberIds);
+        allow write: if false;
+
+        // What the invitee told the club (phone, grade, NZ Bridge number) and
+        // what the admin decided. Never an inviter.
+        match /private/{doc} {
+          allow read: if isClubAdmin(clubId);
+          allow write: if false;
+        }
+      }
+
       /* ----------------- server-only, per club ------------------- */
 
       // Admins read the audit log through the paged `listAuditLog` callable,
@@ -234,6 +251,8 @@ service cloud.firestore {
     // a Firebase session. The owner's plaintext copy (for redisplay) lives
     // on `userPrivate`, already covered by that collection's rule above.
     match /icalTokens/{id} { allow read, write: if false; }
+    match /memberInvitationTickets/{id} { allow read, write: if false; }
+    match /emailSuppressions/{id} { allow read, write: if false; }
     // Deny anything not matched above.
     match /{document=**} {
       allow read, write: if false;

@@ -15,6 +15,9 @@ import {
   VerifyLoginCodeInputSchema,
   CancelEntryInputSchema,
   SetPasswordInputSchema,
+  InviteMemberInputSchema,
+  RespondToMemberInvitationInputSchema,
+  SetMemberInvitesInputSchema,
 } from './schemas.js';
 
 describe('RequestLoginCodeInputSchema', () => {
@@ -313,5 +316,41 @@ describe('clubId on club-scoped callables (plan §21 B14, stage 1c)', () => {
 
   it('is not accepted by person-level callables with strict schemas', () => {
     expect(() => SetPasswordInputSchema.parse({ clubId: 'orewa', password: 'goodpass1' })).toThrow();
+  });
+});
+
+describe('members invite members (plan §21 B15.1)', () => {
+  const base = { clubId: 'orewa', firstName: 'Pat', lastName: 'Partner', email: 'Pat@Example.org' };
+
+  it('an inviter gives a name and an address, and nothing else about the person', () => {
+    expect(InviteMemberInputSchema.parse(base).email).toBe('pat@example.org');
+    for (const extra of [{ phone: '021 555 0100' }, { grade: 'Open' }, { nzbNumber: '1' }]) {
+      expect(() => InviteMemberInputSchema.parse({ ...base, ...extra })).toThrow();
+    }
+    expect(() => InviteMemberInputSchema.parse({ ...base, book: { year: 2027, sessionId: 's1' } })).not.toThrow();
+    expect(() => InviteMemberInputSchema.parse({ ...base, firstName: ' ' })).toThrow();
+  });
+
+  it('accepting needs a name and a grade; declining needs neither', () => {
+    const answer = { clubId: 'orewa', invitationId: 'i1', ticket: 'a'.repeat(64) };
+    expect(() => RespondToMemberInvitationInputSchema.parse({ ...answer, accept: false })).not.toThrow();
+    expect(() => RespondToMemberInvitationInputSchema.parse({ ...answer, accept: true })).toThrow();
+    expect(() =>
+      RespondToMemberInvitationInputSchema.parse({ ...answer, accept: true, firstName: 'Pat', lastName: 'Partner', grade: 'Unknown' }),
+    ).not.toThrow();
+  });
+
+  it('a ticket is 64 hex characters and an NZ Bridge number is digits', () => {
+    const answer = { clubId: 'orewa', invitationId: 'i1', accept: false };
+    for (const bad of ['', 'abc', 'g'.repeat(64), 'A'.repeat(64)]) {
+      expect(() => RespondToMemberInvitationInputSchema.parse({ ...answer, ticket: bad }), bad).toThrow();
+    }
+    expect(() => RespondToMemberInvitationInputSchema.parse({ ...answer, nzbNumber: '31684' })).not.toThrow();
+    expect(() => RespondToMemberInvitationInputSchema.parse({ ...answer, nzbNumber: 'NZ31684' })).toThrow();
+  });
+
+  it('the club setting is off or approval', () => {
+    expect(() => SetMemberInvitesInputSchema.parse({ clubId: 'orewa', mode: 'approval' })).not.toThrow();
+    expect(() => SetMemberInvitesInputSchema.parse({ clubId: 'orewa', mode: 'open' })).toThrow();
   });
 });

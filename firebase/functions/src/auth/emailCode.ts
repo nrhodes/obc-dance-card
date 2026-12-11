@@ -30,6 +30,7 @@ import { LOGIN_CODE_PEPPER, SMTP_SECRETS } from '../lib/secrets.js';
 import { getEmailProvider } from '../email/provider.js';
 import { loginCodeEmail } from '../email/templates/loginCode.js';
 import { parseInput } from '../lib/parseInput.js';
+import { issueInvitationTicket, offersFor, openInvitationsFor } from '../members/invitations.js';
 
 const TTL_MINUTES = Number(process.env.LOGIN_CODE_TTL_MINUTES ?? 10);
 const MAX_ATTEMPTS = Number(process.env.LOGIN_CODE_MAX_ATTEMPTS ?? 5);
@@ -118,9 +119,17 @@ export async function requestLoginCodeHandler(
     brand = await brandNameForClubs(memberships.map((m) => m.cp.clubId));
   }
 
+  // Someone invited to join a club (plan §21 B15.1) is sent a code like a
+  // member: typing it is how they prove the address is theirs. The lookup
+  // runs for every request, known or not, so it adds the same work to each.
+  const invitedTo = await openInvitationsFor(emailLower);
+  if (!isActiveMember && invitedTo.length > 0) {
+    brand = await brandNameForClubs([...new Set(invitedTo.map((i) => i.cp.clubId))]);
+  }
+
   const provider = getEmailProvider();
 
-  if (uid && isActiveMember) {
+  if ((uid && isActiveMember) || invitedTo.length > 0) {
     const code = randomInt(0, 1_000_000).toString().padStart(6, '0');
     const codeHmac = computeCodeHmac(LOGIN_CODE_PEPPER.value(), emailLower, code);
     const doc: EmailLoginCode = {
@@ -212,27 +221,36 @@ export async function verifyLoginCodeHandler(
   }
 
   // The emailCodes doc is keyed by email hash only (no uid) — re-resolve.
-  let userRecord;
+  // Defence in depth: the code was only issued to an active member or an
+  // invited address, but a member may have been deactivated (or the account
+  // have vanished) inside the code's 10-minute window. (`beforeSignIn` would
+  // also reject the custom token, but do not rely on it.)
+  let memberUid: string | undefined;
   try {
-    userRecord = await auth.getUserByEmail(emailLower);
+    const userRecord = await auth.getUserByEmail(emailLower);
+    if (!userRecord.disabled && (await activeMembershipsOf(userRecord.uid)).length > 0) memberUid = userRecord.uid;
   } catch {
-    // The code matched, but the account has vanished since it was issued.
+    memberUid = undefined;
+  }
+
+  // Invitations to join a club (plan §21 B15.1). The code has just proved the
+  // address is theirs; the ticket carries that proof to
+  // `respondToMemberInvitation`, since an invitee has no account to sign in to.
+  const invitedTo = await openInvitationsFor(emailLower);
+  if (!memberUid && invitedTo.length === 0) {
     throw new HttpsError('invalid-argument', INVALID_CODE_MESSAGE);
   }
 
-  // Defence in depth: the code was only issued to an active member, but the
-  // member may have been deactivated inside the code's 10-minute window.
-  // (`beforeSignIn` would also reject the custom token, but do not rely on it.)
-  if (userRecord.disabled || (await activeMembershipsOf(userRecord.uid)).length === 0) {
-    throw new HttpsError('invalid-argument', INVALID_CODE_MESSAGE);
+  const result: VerifyLoginCodeResult = {};
+  if (memberUid) {
+    result.token = await auth.createCustomToken(memberUid);
+    await db.doc(paths.userPrivate(memberUid)).set({ lastLoginAt: new Date().toISOString() }, { merge: true });
   }
-
-  const token = await auth.createCustomToken(userRecord.uid);
-  await db
-    .doc(paths.userPrivate(userRecord.uid))
-    .set({ lastLoginAt: new Date().toISOString() }, { merge: true });
-
-  return { token };
+  if (invitedTo.length > 0) {
+    result.invitations = await offersFor(invitedTo);
+    result.ticket = await issueInvitationTicket(emailLower);
+  }
+  return result;
 }
 
 export const verifyLoginCode = onCall(

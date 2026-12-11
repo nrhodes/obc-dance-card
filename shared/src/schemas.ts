@@ -7,7 +7,7 @@
  */
 
 import { z } from 'zod';
-import { AUDIT_ACTIONS, CLUB_STATUSES, MEMBER_GRADES, MEMBER_ROLES, SCORING_TYPES, SERIES_FORMATS, SESSION_KINDS, WEEKDAYS } from './enums.js';
+import { AUDIT_ACTIONS, CLUB_STATUSES, MEMBER_GRADES, MEMBER_INVITES_MODES, MEMBER_ROLES, SCORING_TYPES, SERIES_FORMATS, SESSION_KINDS, WEEKDAYS } from './enums.js';
 
 /* ------------------------------- primitives ------------------------------ */
 
@@ -704,5 +704,69 @@ export const SingleCsvRowSchema = z.object({
   partnerRequired: csvCell,
 });
 export type SingleCsvRowInput = z.infer<typeof SingleCsvRowSchema>;
+
+/* ------------------ members invite members (plan §21 B15.1) ---------------- */
+
+/** NZ Bridge computer number: digits only. */
+const nzbNumber = z.string().trim().regex(/^\d{1,10}$/, 'expected digits');
+/** The random ticket `verifyLoginCode` hands an invitee: 64 hex characters. */
+const invitationTicket = z.string().regex(/^[0-9a-f]{64}$/, 'expected a ticket');
+
+/** Any active member of a club that takes invitations. Name and email only: it is someone else's data. */
+export const InviteMemberInputSchema = z
+  .object({
+    clubId,
+    firstName: memberName,
+    lastName: memberName,
+    email,
+    /** Also book them, as a visitor, as the caller's partner for this session. */
+    book: z.object({ year, sessionId: id }).strict().optional(),
+  })
+  .strict();
+export type InviteMemberInput = z.infer<typeof InviteMemberInputSchema>;
+
+/** An inviter takes their own name off; an admin closes the invitation. */
+export const WithdrawMemberInvitationInputSchema = z.object({ clubId, invitationId: id }).strict();
+export type WithdrawMemberInvitationInput = z.infer<typeof WithdrawMemberInvitationInputSchema>;
+
+export const DecideMemberInvitationInputSchema = z
+  .object({
+    clubId,
+    invitationId: id,
+    approve: z.boolean(),
+    /** The grade the admin confirms. Without it the invitee's own answer stands. */
+    grade: z.enum(MEMBER_GRADES).optional(),
+  })
+  .strict();
+export type DecideMemberInvitationInput = z.infer<typeof DecideMemberInvitationInputSchema>;
+
+/**
+ * The invitee's answer. Not signed in: `ticket` (from `verifyLoginCode`)
+ * proves the address is theirs. Signed in (they already use the app at
+ * another club): no ticket; their account's address must be the invited one.
+ */
+export const RespondToMemberInvitationInputSchema = z
+  .object({
+    clubId,
+    invitationId: id,
+    ticket: invitationTicket.optional(),
+    accept: z.boolean(),
+    firstName: memberName.optional(),
+    lastName: memberName.optional(),
+    phone: phone.optional(),
+    grade: z.enum(MEMBER_GRADES).optional(),
+    nzbNumber: nzbNumber.optional(),
+    /** "Don't email me again": no further invitation emails to this address, from any club. */
+    stopEmails: z.boolean().optional(),
+  })
+  .strict()
+  .refine((v) => !v.accept || (!!v.firstName && !!v.lastName && !!v.grade), {
+    message: 'firstName, lastName and grade are required to accept',
+  });
+export type RespondToMemberInvitationInput = z.infer<typeof RespondToMemberInvitationInputSchema>;
+
+/** One of the club's admins turns members' invitations on or off. */
+export const SetMemberInvitesInputSchema = z.object({ clubId, mode: z.enum(MEMBER_INVITES_MODES) }).strict();
+export type SetMemberInvitesInput = z.infer<typeof SetMemberInvitesInputSchema>;
 
 export { isoDate as isoDateSchema, id as idSchema, email as emailSchema, partnerRefInput as partnerRefInputSchema };
