@@ -84,6 +84,7 @@ export {
   decideMemberInvitation,
   respondToMemberInvitation,
   setMemberInvites,
+  memberInvitationsNightly,
 } from './members/invitations.js';
 
 // Ops — which build is serving? Public, read-only, for the post-deploy smoke

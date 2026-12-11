@@ -628,8 +628,14 @@ export interface MemberInvitation extends Timestamps {
   memberId?: Id;
   /** Set once the 7-day and 21-day reminders to admins have gone, so each goes once. */
   adminRemindersSent?: number;
-  /** Set once name and email have been scrubbed from a closed invitation. */
+  /**
+   * Set once a closed invitation has been scrubbed, 30 days after it closed:
+   * `emailLower`, `firstName` and `lastName` are then empty, `emailHash`
+   * stands in for the address, and the details document is gone.
+   */
   scrubbedAt?: IsoDateTime;
+  /** sha256 of the address, kept on a scrubbed invitation in place of the address itself. */
+  emailHash?: string;
 }
 
 /**

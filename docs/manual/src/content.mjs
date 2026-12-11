@@ -435,6 +435,15 @@ ${phones(['profile-card-2', 'Notification preferences in Profile.'])}
 <h2>The members directory</h2>
 <div class="cols"><div>
 <p>${ui('Members')} lists every active member, sorted by surname, with grade, phone number and email address. Type in <strong>Search by name</strong> to narrow the list, and tap a phone number to call it from a mobile.</p>
+<h3>Inviting someone to join</h3>
+<p>If your club has turned this on, ${ui('Members')} has an <strong>Invite a member</strong> button. Use it for someone who belongs to the club but is not in the list yet.</p>
+<ol>
+  <li>Enter their first name, last name and email address, and tap <strong>Send invite</strong>. They are sent one email with your name on it.</li>
+  <li>They go to the club’s web address, enter their email address and the code they are sent, check their details and accept.</li>
+  <li>A club administrator confirms them. They are a member once both have happened, in either order, and you are told.</li>
+</ol>
+<p>The same offer appears when a search for a partner finds nobody: tap <strong>Invite them to join</strong>, and leave <strong>Book them as my partner</strong> ticked to book the session with them straight away. Until they have joined they are booked as your visitor.</p>
+<p><strong>People you’ve invited</strong>, further down ${ui('Members')}, shows how each invitation stands. Tap <strong>Withdraw</strong> to take one back. An invitation nobody answers lapses after 30 days. You can send five a day.</p>
 <p>Only signed-in, active members can see the directory. When someone leaves the club and their account is deactivated, they lose access to it at once.</p>
 </div>
 ${phones(['members', 'The members directory.', 62])}
@@ -567,6 +576,10 @@ ${wide('admin-nav', 'The Admin menu, visible only to administrators.', 44)}
 
 <h2>The members table</h2>
 <p>${ui('Admin')} → ${ui('Members')} lists every member with grade, phone, role, whether they are active, and when they last appeared in an import. Search by name, or filter by status (All, Active, Inactive) and role (All, Admins only).</p>
+<h3>Waiting to join</h3>
+<p>The <strong>Waiting to join</strong> tab is where members’ invitations are confirmed. <strong>Let members invite people</strong> turns the feature on for the club; <strong>Turn invitations off</strong> turns it off again. While it is off, only administrators add members.</p>
+<p>Each person waiting shows who invited them and, once they have accepted, the grade, phone number and NZ Bridge number they gave. Only administrators see those. Check the grade (the <strong>Look up on NZ Bridge</strong> link opens NZ Bridge’s own search), set it, and tap <strong>Approve</strong>. You can also approve someone before they have accepted: they join the moment they do.</p>
+<p><strong>Decline</strong> closes the invitation. The members who invited the person are told; the person is emailed only if they had already accepted. The number on the tab is how many are waiting for you. You are reminded after 7 and 21 days, and an accepted invitation nobody decides closes by itself after 30.</p>
 ${wide('admin-members', 'The administrator’s members table. Each row carries its own action links.', 125, true)}
 <table>
   <tr><th style="width:22%">Button</th><th>What it does</th></tr>

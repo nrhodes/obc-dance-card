@@ -33,7 +33,7 @@ vi.mock('../email/provider.js', async (importOriginal) => {
 });
 
 const { db } = await import('../lib/admin.js');
-const { fakeCallableRequest, makeMember } = await import('../testing/fixtures.js');
+const { cp, fakeCallableRequest, makeMember } = await import('../testing/fixtures.js');
 const { requestLoginCodeHandler } = await import('./emailCode.js');
 
 async function wipeRateLimits(): Promise<void> {
@@ -93,5 +93,34 @@ describe('requestLoginCode timing uniformity', () => {
     // The residual difference is the known path's Firestore write and the
     // member-doc read — tens of milliseconds, not a relay round-trip.
     expect(Math.abs(knownMs - unknownMs)).toBeLessThan(400);
+  }, 20_000);
+
+  // Plan §21 B15.1: an address with an open invitation gets a code too. It
+  // must look like any other known address, and no different from an unknown
+  // one beyond the same tens of milliseconds.
+  it('an invited address that is not a member costs the same as a member or a stranger', async () => {
+    const invited = 'timing-invited-1@example.org';
+    const now = new Date().toISOString();
+    await db.doc(cp.memberInvitation('timing-inv-1')).set({
+      id: 'timing-inv-1',
+      emailLower: invited,
+      firstName: 'Pat',
+      lastName: 'Partner',
+      inviterMemberIds: ['someone'],
+      status: 'open',
+      expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    await timed(invited, '203.0.113.27');
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(warm).not.toHaveBeenCalled();
+
+    providerDelay.ms = 1500;
+    const unknownMs = await timed('timing-unknown-4@example.org', '203.0.113.28');
+    await wipeRateLimits();
+    const invitedMs = await timed(invited, '203.0.113.29');
+    expect(Math.abs(invitedMs - unknownMs)).toBeLessThan(400);
   }, 20_000);
 });
