@@ -44,6 +44,7 @@ export function EmailCodeStep({
   // every render (react-hooks 7 `purity` rule catch on the 5.2->7.1 upgrade).
   const [now, setNow] = useState(() => Date.now());
   const sentOnce = useRef(false);
+  const codeInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (sentOnce.current) return;
@@ -96,9 +97,17 @@ export function EmailCodeStep({
 
   const canSubmit = code.length === 6 && state.phase !== 'verifying' && state.phase !== 'sending';
 
+  // The cursor is in the code field whenever the field appears, so the person
+  // can type the code straight away (Neil, 2026-12-12). That includes after
+  // "Try again", when the field replaces the could-not-send message.
+  const showsCodeField = sentAtLeastOnce || state.phase === 'sending';
+  useEffect(() => {
+    if (showsCodeField) codeInput.current?.focus();
+  }, [showsCodeField]);
+
   // The first send failed, so there is no code to type: say so and offer to
   // try again, in place of a code field that cannot be used (Neil, 2026-12-12).
-  if (!sentAtLeastOnce && state.phase !== 'sending') {
+  if (!showsCodeField) {
     return (
       <div className="stack">
         {heading && <h2>Your code wasn&apos;t sent</h2>}
@@ -128,6 +137,7 @@ export function EmailCodeStep({
         <label htmlFor="login-code">6-digit code</label>
         <input
           id="login-code"
+          ref={codeInput}
           className="code-input"
           type="text"
           inputMode="numeric"
