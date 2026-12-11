@@ -162,6 +162,26 @@ describe('SignInScreen — email -> code step -> verify -> signed in', () => {
     expect(screen.getByText(/We couldn't send a code to member@example.org/)).toBeTruthy();
   });
 
+  it('offers to try again, not a code field, when no code could be sent', async () => {
+    requestLoginCodeMock.mockRejectedValueOnce({ code: 'internal', message: 'x' }).mockResolvedValue({ ok: true });
+    const user = userEvent.setup();
+    render(<SignInScreen />, { wrapper: RouterWrapper });
+
+    await user.type(screen.getByLabelText('Email address'), 'member@example.org');
+    await user.click(screen.getByRole('button', { name: 'Email me a code' }));
+
+    await screen.findByRole('alert');
+    expect(screen.getByRole('heading', { level: 2, name: "Your code wasn't sent" })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Enter your code' })).toBeNull();
+    expect(screen.queryByLabelText('6-digit code')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Use a different email' })).toBeTruthy();
+
+    // Trying again, with the service back, leads to the code field as usual.
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByLabelText('6-digit code')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: 'Enter your code' })).toBeTruthy();
+  });
+
   it('shows an error when the code verifies but redeeming the token fails, instead of sitting silent', async () => {
     requestLoginCodeMock.mockResolvedValue({ ok: true });
     verifyLoginCodeMock.mockResolvedValue({ token: 'custom-token' });

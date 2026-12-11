@@ -90,8 +90,8 @@ export function SignInScreen({ clubId }: { clubId?: ClubId } = {}) {
     return (
       <div className="card">
         <FrontDoorHeader club={club} />
-        <h2>Enter your code</h2>
         <EmailCodeStep
+          heading="Enter your code"
           email={email.trim().toLowerCase()}
           onVerified={handleVerified}
           onUseDifferentEmail={() => setStep('chooser')}

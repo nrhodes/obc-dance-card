@@ -10,6 +10,11 @@ export interface EmailCodeStepProps {
   email: string;
   /** Shown above the code input, e.g. "We've emailed a 6-digit code to …" */
   introText?: string;
+  /**
+   * A heading for the step, given where it is a page of its own (sign-in).
+   * Owned here so it can stop saying "enter your code" when none was sent.
+   */
+  heading?: string;
   onVerified: (token: string) => void | Promise<void>;
   onUseDifferentEmail: () => void;
   useDifferentEmailLabel?: string;
@@ -22,6 +27,7 @@ export interface EmailCodeStepProps {
 export function EmailCodeStep({
   email,
   introText,
+  heading,
   onVerified,
   onUseDifferentEmail,
   useDifferentEmailLabel = 'Use a different email',
@@ -90,8 +96,28 @@ export function EmailCodeStep({
 
   const canSubmit = code.length === 6 && state.phase !== 'verifying' && state.phase !== 'sending';
 
+  // The first send failed, so there is no code to type: say so and offer to
+  // try again, in place of a code field that cannot be used (Neil, 2026-12-12).
+  if (!sentAtLeastOnce && state.phase !== 'sending') {
+    return (
+      <div className="stack">
+        {heading && <h2>Your code wasn&apos;t sent</h2>}
+        <div className="alert alert-error" role="alert">
+          {intro} {state.error}
+        </div>
+        <button type="button" className="button button-primary" onClick={() => void sendCode(email)}>
+          Try again
+        </button>
+        <button type="button" className="button-link" onClick={onUseDifferentEmail}>
+          {useDifferentEmailLabel}
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="stack">
+      {heading && <h2>{heading}</h2>}
       <p>{intro}</p>
       {error && (
         <div className="alert alert-error" role="alert">
