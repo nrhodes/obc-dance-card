@@ -1998,7 +1998,8 @@ through SMTP until the switch.
 Production is `EMAIL_PROVIDER=postmark`, account mail from
 `signin@mail.bridgeprogramme.nz`, with `EMAIL_SENDING_DOMAIN` and
 `EMAIL_INBOUND_DOMAIN` set, so a club's mail comes from `{clubId}@mail.…` and a
-grassroots club's replies go to `{clubId}-admin@…`. The privacy page names
+grassroots club's replies go to `{clubId}-admin@…`. Replies to account mail go to `support@`
+(`EMAIL_REPLY_TO`): the sending subdomain receives nothing. The privacy page names
 Postmark; Help and Privacy show `support@` (`SUPPORT_EMAIL`,
 `shared/src/brand.ts`). Still to do before a club goes fully live: the Basic
 plan.
