@@ -4,7 +4,17 @@
  * a recent sign-in — plan §8.2). Sends the first code on mount.
  */
 import { useEffect, useRef, useState } from 'react';
+import type { MemberInvitationOffer } from '@obc/shared';
 import { useEmailCodeFlow } from './useEmailCodeFlow';
+
+/** What a code proved for an address that has been invited to join a club (plan §21 B15.1). */
+export interface InvitedResult {
+  invitations: MemberInvitationOffer[];
+  /** Answers the invitations without an account. */
+  ticket?: string;
+  /** Also an active member somewhere: sign in with this once the invitations are dealt with. */
+  token?: string;
+}
 
 export interface EmailCodeStepProps {
   email: string;
@@ -16,6 +26,12 @@ export interface EmailCodeStepProps {
    */
   heading?: string;
   onVerified: (token: string) => void | Promise<void>;
+  /**
+   * Given by the sign-in screen: the address has invitations to answer, and
+   * it takes over from here. Without it (re-authenticating) invitations are
+   * ignored and only a token counts.
+   */
+  onInvited?: (result: InvitedResult) => void;
   onUseDifferentEmail: () => void;
   useDifferentEmailLabel?: string;
   /** The verify button's label — "Sign in" for the sign-in flow; e.g. "Confirm" when re-authenticating inline (set-password, audit M1). */
@@ -29,6 +45,7 @@ export function EmailCodeStep({
   introText,
   heading,
   onVerified,
+  onInvited,
   onUseDifferentEmail,
   useDifferentEmailLabel = 'Use a different email',
   verifyLabel = 'Sign in',
@@ -66,15 +83,24 @@ export function EmailCodeStep({
 
   async function handleVerify() {
     setAfterVerifyError(null);
-    const token = await verify(email, code);
-    if (token) {
-      try {
-        await onVerified(token);
-      } catch {
-        setAfterVerifyError(
-          'Your code was right, but signing in didn’t finish. If you use an ad or privacy blocker, allow this site and try again.',
-        );
-      }
+    const result = await verify(email, code);
+    if (!result) return;
+    const { token, ticket, invitations } = result;
+    if (onInvited && invitations && invitations.length > 0) {
+      onInvited({ invitations, ...(ticket ? { ticket } : {}), ...(token ? { token } : {}) });
+      return;
+    }
+    if (!token) {
+      // Invited but not a member, somewhere that cannot answer an invitation.
+      setAfterVerifyError('That address is not a member yet. Sign in from the sign-in page to answer your invitation.');
+      return;
+    }
+    try {
+      await onVerified(token);
+    } catch {
+      setAfterVerifyError(
+        'Your code was right, but signing in didn’t finish. If you use an ad or privacy blocker, allow this site and try again.',
+      );
     }
   }
 

@@ -111,6 +111,16 @@ import type {
   UpdateWeekdayResult,
   VerifyLoginCodeInput,
   VerifyLoginCodeResult,
+  InviteMemberInput,
+  InviteMemberResult,
+  WithdrawMemberInvitationInput,
+  WithdrawMemberInvitationResult,
+  DecideMemberInvitationInput,
+  DecideMemberInvitationResult,
+  RespondToMemberInvitationInput,
+  RespondToMemberInvitationResult,
+  SetMemberInvitesInput,
+  SetMemberInvitesResult,
 } from '@obc/shared';
 import { DEFAULT_CLUB_ID, type ClubId } from '@obc/shared';
 import { callable } from './firebase';
@@ -222,3 +232,20 @@ export const createClub = callable<CreateClubInput, CreateClubResult>('createClu
 export const updateClub = callable<UpdateClubInput, UpdateClubResult>('updateClub');
 export const setClubAdmin = callable<SetClubAdminInput, SetClubAdminResult>('setClubAdmin');
 
+
+// Members invite members (plan §21 B15.1).
+export const inviteMember = clubCallable<InviteMemberInput, InviteMemberResult>('inviteMember');
+export const withdrawMemberInvitation = clubCallable<WithdrawMemberInvitationInput, WithdrawMemberInvitationResult>(
+  'withdrawMemberInvitation',
+);
+export const decideMemberInvitation = clubCallable<DecideMemberInvitationInput, DecideMemberInvitationResult>(
+  'decideMemberInvitation',
+);
+export const setMemberInvites = clubCallable<SetMemberInvitesInput, SetMemberInvitesResult>('setMemberInvites');
+/**
+ * Plain `callable`: the person answering is usually not signed in and has no
+ * "current club"; the invitation names its own club.
+ */
+export const respondToMemberInvitation = callable<RespondToMemberInvitationInput, RespondToMemberInvitationResult>(
+  'respondToMemberInvitation',
+);

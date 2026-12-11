@@ -1199,3 +1199,46 @@ td {
   outline: 3px dashed var(--color-error-text);
   outline-offset: -3px;
 }
+
+/* Members invite members (plan §21 B15.1). */
+.member-invitation-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.member-invitation-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.member-invitation-list > li:first-child {
+  border-top: none;
+}
+
+.member-invitation-status {
+  flex: 1 1 12rem;
+}
+
+/* The admin's list reads top to bottom: who, who invited them, what they said, then the buttons. */
+.member-invitation-list-admin > li {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-1);
+}
+
+.field-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.invitation-card {
+  border-top: 1px solid var(--color-border);
+  padding-top: var(--space-2);
+}

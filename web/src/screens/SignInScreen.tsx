@@ -11,13 +11,14 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { signInWithCustomToken, signInWithEmailAndPassword } from 'firebase/auth';
 import { auth, toAppError } from '../firebase';
-import { EmailCodeStep } from '../auth/EmailCodeStep';
+import { EmailCodeStep, type InvitedResult } from '../auth/EmailCodeStep';
+import { AnswerInvitations } from '../memberInvitations/AnswerInvitations';
 import { mapPasswordSignInError } from '../auth/errors';
 import { resetSiteDataAndReload } from '../auth/resetSiteData';
 import { PRODUCT_NAME, type ClubFrontDoor, type ClubId } from '@obc/shared';
 import { useFrontDoorClub } from '../club/useFrontDoorClub';
 
-type Step = 'chooser' | 'code';
+type Step = 'chooser' | 'code' | 'invited';
 
 /**
  * Says what this is before asking anyone to sign in (Neil, 2026-12-10): the
@@ -59,6 +60,9 @@ export function SignInScreen({ clubId }: { clubId?: ClubId } = {}) {
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [passwordSubmitting, setPasswordSubmitting] = useState(false);
   const [resetting, setResetting] = useState(false);
+  // The address has invitations to join a club (plan §21 B15.1): answered
+  // here, before any account exists.
+  const [invited, setInvited] = useState<InvitedResult | null>(null);
 
   const emailValid = /^\S+@\S+\.\S+$/.test(email.trim());
 
@@ -86,6 +90,25 @@ export function SignInScreen({ clubId }: { clubId?: ClubId } = {}) {
     await signInWithCustomToken(auth, token);
   }
 
+  if (step === 'invited' && invited) {
+    return (
+      <div className="card">
+        <FrontDoorHeader club={club} />
+        <AnswerInvitations
+          invited={invited}
+          onSignIn={handleVerified}
+          onStartAgain={() => {
+            setInvited(null);
+            setStep('chooser');
+          }}
+        />
+        <p className="muted">
+          <Link to="/privacy">Privacy</Link>
+        </p>
+      </div>
+    );
+  }
+
   if (step === 'code') {
     return (
       <div className="card">
@@ -94,6 +117,10 @@ export function SignInScreen({ clubId }: { clubId?: ClubId } = {}) {
           heading="Enter your code"
           email={email.trim().toLowerCase()}
           onVerified={handleVerified}
+          onInvited={(result) => {
+            setInvited(result);
+            setStep('invited');
+          }}
           onUseDifferentEmail={() => setStep('chooser')}
         />
         <p className="muted">

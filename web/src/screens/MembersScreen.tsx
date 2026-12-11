@@ -17,6 +17,11 @@ import { useMemo, useState } from 'react';
 import type { Member } from '@obc/shared';
 import { useMembersDirectory } from '../members/useMembersDirectory';
 import { SubscriptionError } from '../components/SubscriptionError';
+import { useAuth } from '../auth/useAuth';
+import { InviteMemberDialog } from '../memberInvitations/InviteMemberDialog';
+import { MyInvitationsCard } from '../memberInvitations/MyInvitationsCard';
+import { useMemberInvitesOn } from '../memberInvitations/useMemberInvitesOn';
+import { useMyMemberInvitations } from '../memberInvitations/useMyMemberInvitations';
 
 function fullName(m: Member): string {
   return `${m.firstName} ${m.lastName}`.trim();
@@ -25,6 +30,13 @@ function fullName(m: Member): string {
 export function MembersScreen() {
   const { members, loading, error } = useMembersDirectory();
   const [search, setSearch] = useState('');
+  // Inviting people to join (plan §21 B15.1): only where the club has turned
+  // it on, and never for the App Store review accounts.
+  const { member: me } = useAuth();
+  const invitesOn = useMemberInvitesOn();
+  const canInvite = invitesOn && me?.cohort === 'club';
+  const mine = useMyMemberInvitations(me?.id, canInvite);
+  const [inviting, setInviting] = useState<{ initialName?: string } | null>(null);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -38,6 +50,13 @@ export function MembersScreen() {
       <div className="card">
         <h1>Members</h1>
         <p className="muted">Every active club member&apos;s name, grade, phone, and email.</p>
+        {canInvite && (
+          <div className="actions-row">
+            <button type="button" className="button button-primary" onClick={() => setInviting({})}>
+              Invite a member
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="card">
@@ -57,6 +76,14 @@ export function MembersScreen() {
         {error && <SubscriptionError resource="members" />}
         {loading && <p>Loading…</p>}
         {!loading && filtered.length === 0 && <p className="muted">No members match.</p>}
+        {!loading && filtered.length === 0 && canInvite && search.trim() && (
+          <p>
+            Can&apos;t find them?{' '}
+            <button type="button" className="button-link" onClick={() => setInviting({ initialName: search })}>
+              Invite them
+            </button>
+          </p>
+        )}
         {!loading && filtered.length > 0 && (
           <div style={{ overflowX: 'auto' }}>
             {/* Below ~560px this collapses to one stacked block per member
@@ -105,6 +132,15 @@ export function MembersScreen() {
           </div>
         )}
       </div>
+
+      {canInvite && <MyInvitationsCard invitations={mine.invitations} error={mine.error} />}
+
+      {inviting && (
+        <InviteMemberDialog
+          {...(inviting.initialName ? { initialName: inviting.initialName } : {})}
+          onClose={() => setInviting(null)}
+        />
+      )}
     </div>
   );
 }
