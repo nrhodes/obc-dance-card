@@ -13,6 +13,7 @@ import { useNotifications } from '../notifications/useNotifications';
 import { markNotificationsRead } from '../notifications/markRead';
 import { formatDateTimeNZ } from '../lib/format';
 import { SubscriptionError } from '../components/SubscriptionError';
+import { useClubs } from '../club/useClub';
 
 function deepLinkFor(notification: Notification): string | null {
   // Someone invited to join the club: admins go to where they approve, the
@@ -37,6 +38,7 @@ function deepLinkFor(notification: Notification): string | null {
 export function NotificationsScreen() {
   const { notifications, unreadCount, loading, error } = useNotifications();
   const navigate = useNavigate();
+  const { clubs, currentClubId, selectClub } = useClubs();
   const [marking, setMarking] = useState(false);
 
   function handleOpen(notification: Notification) {
@@ -46,7 +48,14 @@ export function NotificationsScreen() {
       void markNotificationsRead([notification.id]).catch(() => undefined);
     }
     const link = deepLinkFor(notification);
-    if (link) navigate(link);
+    if (!link) return;
+    // Someone in two clubs: the notification is about ONE of them, and the
+    // page it opens shows whichever club is in view. Without switching, an
+    // admin told "someone is waiting to join" landed on the other club's
+    // empty list (Neil, 2026-12-12).
+    const clubId = notification.data.clubId;
+    if (clubId && clubId !== currentClubId && clubs.some((c) => c.id === clubId)) selectClub(clubId);
+    navigate(link);
   }
 
   async function handleMarkAllRead() {

@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { MemberInvitation, MemberInvitationDetails } from '@obc/shared';
+import { nzBridgeLookupUrl } from '../../memberInvitations/nzBridge';
 import { WaitingToJoin } from './WaitingToJoin';
 
 let invitations: MemberInvitation[] = [];
@@ -74,7 +75,11 @@ describe('WaitingToJoin (plan B15.1)', () => {
     expect(row.textContent).toContain('says Not sure');
     expect(row.textContent).toContain('Phone 021 555 0100');
     expect(row.textContent).toContain('NZ Bridge 12345');
-    expect(within(row).getByRole('link', { name: 'Look up on NZ Bridge' })).toBeTruthy();
+    // Already searched for their number, so the admin lands on the person.
+    expect(within(row).getByRole('link', { name: 'Look up on NZ Bridge' }).getAttribute('href')).toBe(
+      'https://www.nzbridge.co.nz/online-points.html?mp_filter_name=&mp_filter_number=12345&mp_search=Search',
+    );
+    expect(nzBridgeLookupUrl()).toBe('https://www.nzbridge.co.nz/online-points.html');
     await user.selectOptions(within(row).getByLabelText('Grade'), 'Intermediate');
     await user.click(within(row).getByRole('button', { name: 'Approve Patricia Jones' }));
     expect(decideMock).toHaveBeenCalledWith({ invitationId: 'inv1', approve: true, grade: 'Intermediate' });

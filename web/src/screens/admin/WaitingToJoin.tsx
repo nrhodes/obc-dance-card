@@ -8,6 +8,7 @@
  * member": it completes the moment they accept. The person becomes a member
  * only when both have happened.
  */
+import { nzBridgeLookupUrl } from '../../memberInvitations/nzBridge';
 import { useEffect, useState } from 'react';
 import { doc, onSnapshot } from 'firebase/firestore';
 import { MEMBER_GRADES, type MemberGrade, type MemberInvitation, type MemberInvitationDetails } from '@obc/shared';
@@ -22,9 +23,6 @@ import { todayNZ } from '@obc/shared';
 import { useMembersDirectory } from '../../members/useMembersDirectory';
 import { useMemberInvitesOn } from '../../memberInvitations/useMemberInvitesOn';
 import { useOpenMemberInvitations } from '../../memberInvitations/useOpenMemberInvitations';
-
-/** NZ Bridge's own public masterpoint search; the admin looks the person up there and sets the grade. */
-const NZ_BRIDGE_LOOKUP_URL = 'https://www.nzbridge.co.nz/online-points.html';
 
 const GRADE_LABELS: Record<MemberGrade, string> = {
   Open: 'Open',
@@ -97,7 +95,7 @@ function WaitingRow({ invitation }: { invitation: MemberInvitation }) {
               {accepted.nzbNumber ? ` · NZ Bridge ${accepted.nzbNumber}` : ''}
             </>
           )}{' '}
-          <a href={NZ_BRIDGE_LOOKUP_URL} target="_blank" rel="noreferrer noopener">
+          <a href={nzBridgeLookupUrl(accepted?.nzbNumber)} target="_blank" rel="noreferrer noopener">
             Look up on NZ Bridge
           </a>
         </div>

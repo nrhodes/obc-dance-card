@@ -8,6 +8,11 @@ import { NotificationsScreen } from './NotificationsScreen';
 
 const markNotificationsReadMock = vi.fn();
 const navigateMock = vi.fn();
+const selectClubMock = vi.fn();
+let clubsFixture = { clubs: [{ id: 'c1' }, { id: 'c2' }], currentClubId: 'c1' };
+vi.mock('../club/useClub', () => ({
+  useClubs: () => ({ ...clubsFixture, selectClub: selectClubMock }),
+}));
 
 vi.mock('../notifications/markRead', () => ({
   markNotificationsRead: (...args: unknown[]) => markNotificationsReadMock(...args),
@@ -123,6 +128,38 @@ describe('NotificationsScreen', () => {
 
     await user.click(screen.getByText('About an invitation'));
     expect(navigateMock).toHaveBeenCalledWith(target);
+  });
+
+  it('switches to the notification’s club before opening its page, when another club is in view', async () => {
+    markNotificationsReadMock.mockResolvedValue({ ok: true });
+    const waiting = (clubId: string) => ({
+      notifications: [
+        notification({ id: 'n4', type: 'member_invitation_waiting', title: 'Someone is waiting', data: { clubId, invitationId: 'inv1' } }),
+      ],
+      unreadCount: 1,
+      loading: false,
+    });
+    const user = userEvent.setup();
+
+    selectClubMock.mockClear();
+    clubsFixture = { clubs: [{ id: 'c1' }, { id: 'c2' }], currentClubId: 'c1' };
+    notificationsFixture = waiting('c2');
+    const first = renderScreen();
+    await user.click(screen.getByText('Someone is waiting'));
+    expect(selectClubMock).toHaveBeenCalledWith('c2');
+    expect(navigateMock).toHaveBeenLastCalledWith('/admin/members?tab=waiting');
+    first.unmount();
+
+    // Already there, or a club the person is no longer in: nothing to switch to.
+    selectClubMock.mockClear();
+    notificationsFixture = waiting('c1');
+    const second = renderScreen();
+    await user.click(screen.getByText('Someone is waiting'));
+    second.unmount();
+    notificationsFixture = waiting('gone');
+    renderScreen();
+    await user.click(screen.getByText('Someone is waiting'));
+    expect(selectClubMock).not.toHaveBeenCalled();
   });
 
   it('marks all unread as read', async () => {
