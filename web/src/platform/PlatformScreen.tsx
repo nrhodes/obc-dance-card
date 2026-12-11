@@ -24,6 +24,7 @@ type Open =
   | { kind: 'removeAdmin'; summary: ClubSummary; admin: ClubSummary['admins'][number] };
 
 const SLUG = /^[a-z0-9][a-z0-9-]{1,39}$/;
+const HOST_SHAPE = /^[a-z0-9]([a-z0-9.-]{0,98}[a-z0-9])?(:\d{1,5})?$/;
 const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function PlatformScreen() {
@@ -105,6 +106,7 @@ export function PlatformScreen() {
               {activeMembers === 1 ? '' : 's'}
               {club.contactEmail ? ` · contact ${club.contactEmail}` : ''}
               {club.address ? ` · ${club.address}` : ''}
+              {club.hostnames?.length ? ` · at ${club.hostnames.join(', ')}` : ''}
             </p>
 
             <h3>Admins</h3>
@@ -289,6 +291,8 @@ function RenameClubDialog({ summary, busy, error, onClose, onRun }: DialogProps 
   const [shortName, setShortName] = useState(club.shortName);
   const [contactEmail, setContactEmail] = useState(club.contactEmail ?? '');
   const [address, setAddress] = useState(club.address ?? '');
+  const currentHosts = (club.hostnames ?? []).join(', ');
+  const [hosts, setHosts] = useState(currentHosts);
   const [localError, setLocalError] = useState<string | null>(null);
 
   function submit(e: FormEvent) {
@@ -301,12 +305,28 @@ function RenameClubDialog({ summary, busy, error, onClose, onRun }: DialogProps 
       setLocalError('Give the club a name and a short name.');
       return;
     }
+    // Hosts only: forgive a pasted "https://" and a trailing path.
+    const nextHosts = [
+      ...new Set(
+        hosts
+          .split(/[\s,]+/)
+          .map((h) => h.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, ''))
+          .filter(Boolean),
+      ),
+    ].sort();
+    if (nextHosts.some((h) => !HOST_SHAPE.test(h)) || nextHosts.length > 5) {
+      setLocalError('Web addresses look like club.example.org, at most five, separated by commas.');
+      return;
+    }
     setLocalError(null);
     const patch = {
       ...(nextName !== club.name ? { name: nextName } : {}),
       ...(nextShort !== club.shortName ? { shortName: nextShort } : {}),
       ...(nextContact !== (club.contactEmail ?? '') ? { contactEmail: nextContact || null } : {}),
       ...(nextAddress !== (club.address ?? '') ? { address: nextAddress || null } : {}),
+      ...(nextHosts.join(', ') !== [...(club.hostnames ?? [])].sort().join(', ')
+        ? { hostnames: nextHosts.length > 0 ? nextHosts : null }
+        : {}),
     };
     if (Object.keys(patch).length === 0) {
       onClose();
@@ -361,6 +381,23 @@ function RenameClubDialog({ summary, busy, error, onClose, onRun }: DialogProps 
           />
           <p className="muted" id="club-rename-address-hint">
             Where the club plays. Shown as the location of each session in members’ calendars.
+          </p>
+        </div>
+        <div className="field">
+          <label htmlFor="club-rename-hosts">Web addresses (optional)</label>
+          <input
+            id="club-rename-hosts"
+            type="text"
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
+            aria-describedby="club-rename-hosts-hint"
+            value={hosts}
+            onChange={(e) => setHosts(e.target.value)}
+          />
+          <p className="muted" id="club-rename-hosts-hint">
+            The club’s own addresses for this site, separated by commas. Someone who arrives at one sees the club’s name
+            on the sign-in page. Its own sign-in page, <code>/c/{club.id}</code>, names it at any address.
           </p>
         </div>
         <p className="muted">

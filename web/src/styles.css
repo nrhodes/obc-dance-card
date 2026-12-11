@@ -420,6 +420,30 @@ main.main-wide select {
   color: var(--color-muted);
 }
 
+/* Sign-in page: what this site is, above the form (plan §21 B14.9). */
+.front-door {
+  margin-bottom: var(--space-3);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.front-door h1 {
+  margin: 0 0 var(--space-1);
+}
+
+.front-door p {
+  margin: 0;
+}
+
+.front-door .front-door-product {
+  font-weight: 600;
+  font-size: 0.9rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+  margin-bottom: var(--space-1);
+}
+
 table {
   width: 100%;
   border-collapse: collapse;

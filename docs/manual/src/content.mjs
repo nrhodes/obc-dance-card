@@ -14,7 +14,7 @@ export function content({ phones, wide, dialogs, tip, note, warn }) {
   <div class="hero">
     <div><img src="shots/mycard.png" alt=""></div><div><img src="shots/session-open.png" alt=""></div><div><img src="shots/calendar-month-feb.png" alt=""></div>
   </div>
-  <div class="meta"><span>Web app: obc-dance-card.web.app</span><span>${VERSION_DATE}</span></div>
+  <div class="meta"><span>Web app: bridgeprogramme.nz/c/orewa</span><span>${VERSION_DATE}</span></div>
 </section>
 
 <h1 class="notoc" style="break-before:auto">Contents</h1>
@@ -60,7 +60,7 @@ software. It is a closed system for club members only; nobody can sign themselve
 </ol>
 
 <h2>Where to find it</h2>
-<p>Open <strong>https://obc-dance-card.web.app</strong> in the web browser of any computer, tablet or phone. You can add it to your home screen so it behaves like an app (see <em>Getting started</em>).</p>
+<p>Open <strong>https://bridgeprogramme.nz/c/orewa</strong> in the web browser of any computer, tablet or phone. You can add it to your home screen so it behaves like an app (see <em>Getting started</em>).</p>
 ${note(`<p>The pictures in this manual were taken from the web version using made-up members and dates.</p>`)}
 
 <!-- ================================================================== -->

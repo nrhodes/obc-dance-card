@@ -24,8 +24,14 @@
  *
  * Exit code 0 = all checks passed; 1 = a check failed; 2 = bad usage.
  */
+import { readFileSync } from 'node:fs';
 
-const EXPECTED_TITLE = 'Orewa Bridge Club — Dance Card';
+// Read from the page that was just built and deployed, so a renamed product
+// cannot leave this check failing every deploy (it did, from #151 to #166).
+const EXPECTED_TITLE = /<title>([^<]+)<\/title>/.exec(
+  readFileSync(new URL('../web/index.html', import.meta.url), 'utf8'),
+)?.[1];
+if (!EXPECTED_TITLE) throw new Error('web/index.html has no <title>');
 /** Callable error statuses that prove the function is deployed and loaded. */
 const LOADED_ERROR_STATUSES = new Set(['UNAUTHENTICATED', 'INVALID_ARGUMENT', 'FAILED_PRECONDITION', 'RESOURCE_EXHAUSTED']);
 const REQUEST_TIMEOUT_MS = 15_000;

@@ -9,6 +9,7 @@ import {
   paths,
   type AddMemberInput,
   type Club,
+  type ClubFrontDoorInput,
   type CreateClubInput,
   type Member,
   type PlatformAuditEntry,
@@ -19,6 +20,7 @@ import { auth, db } from '../lib/admin.js';
 import { cp as orewa, fakeCallableRequest, makeMember, notificationsFor } from '../testing/fixtures.js';
 import { addMemberHandler } from '../admin/members.js';
 import { createClubHandler, listClubsHandler, setClubAdminHandler, updateClubHandler } from './platform.js';
+import { clubFrontDoorHandler } from './frontDoor.js';
 
 const run = Date.now();
 const CLUB_ID = `platform-${run}`;
@@ -238,5 +240,53 @@ describe('updateClub', () => {
     await expect(
       updateClubHandler(asPlatform<UpdateClubInput>({ clubId: `missing-${run}`, patch: { name: 'X' } })),
     ).rejects.toMatchObject({ code: 'not-found' });
+  });
+});
+
+describe('a club’s front door (plan §21 B14.9)', () => {
+  const HOST = `front-${run}.example.org`;
+  // Signed out, as on the sign-in page.
+  const ask = (data: ClubFrontDoorInput) => clubFrontDoorHandler(asPlatform<ClubFrontDoorInput>(data, null));
+  const patch = (clubId: string, p: UpdateClubInput['patch']) =>
+    updateClubHandler(asPlatform<UpdateClubInput>({ clubId, patch: p }));
+
+  it('names an active club by id or by its own web address, to someone not signed in, and gives away nothing else', async () => {
+    const before = ((await db.doc(paths.club(CLUB_ID)).get()).data() as Club).name;
+    const set = await patch(CLUB_ID, { hostnames: [HOST], contactEmail: 'office@front.example.org' });
+    expect(set.club.hostnames).toEqual([HOST]);
+
+    const byHost = await ask({ host: HOST });
+    expect(byHost.club).toMatchObject({ id: CLUB_ID, name: before });
+    expect(Object.keys(byHost.club!).sort().filter((k) => k !== 'colour')).toEqual(['id', 'name', 'shortName']);
+    expect((await ask({ clubId: CLUB_ID })).club?.id).toBe(CLUB_ID);
+    // A link's club wins over the address the person happens to be at.
+    expect((await ask({ clubId: orewa.clubId, host: HOST })).club?.id).toBe(orewa.clubId);
+  });
+
+  it('answers null for an unknown id or address, and for a suspended club', async () => {
+    expect((await ask({ host: 'nobody.example.org' })).club).toBeNull();
+    expect((await ask({ clubId: 'no-such-club' })).club).toBeNull();
+    expect((await ask({})).club).toBeNull();
+
+    await patch(CLUB_ID, { status: 'suspended' });
+    expect((await ask({ host: HOST })).club).toBeNull();
+    expect((await ask({ clubId: CLUB_ID })).club).toBeNull();
+    await patch(CLUB_ID, { status: 'active' });
+    expect((await ask({ host: HOST })).club?.id).toBe(CLUB_ID);
+  });
+
+  it('a web address belongs to one club, and can be cleared', async () => {
+    await expect(patch(orewa.clubId, { hostnames: [HOST] })).rejects.toMatchObject({ code: 'failed-precondition' });
+    expect(((await db.doc(paths.club(orewa.clubId)).get()).data() as Club).hostnames).toBeUndefined();
+
+    const cleared = await patch(CLUB_ID, { hostnames: null });
+    expect(cleared.club.hostnames).toBeUndefined();
+    expect((await ask({ host: HOST })).club).toBeNull();
+  });
+
+  it('refuses input that is not a club id or a host', async () => {
+    await expect(ask({ host: 'https://x.example.org/path' } as never)).rejects.toMatchObject({ code: 'invalid-argument' });
+    await expect(ask({ clubId: 'Not A Slug' } as never)).rejects.toMatchObject({ code: 'invalid-argument' });
+    await expect(ask({ host: HOST, extra: 1 } as never)).rejects.toMatchObject({ code: 'invalid-argument' });
   });
 });
