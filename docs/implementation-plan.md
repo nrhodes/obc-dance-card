@@ -1979,6 +1979,18 @@ Relaxing alignment and adding a report address is optional and not done.
 3. The inbound addresses, and `support@` shown in the app.
 4. A club's own sending domain, when an official club asks.
 
+*To do by hand (Neil), as of 2026-12-12:*
+
+- [ ] **Forwarding at Squarespace.** Domains → `bridgeprogramme.nz` → Email
+  Forwarding → Add rule, one each for `support`, `orewa-admin`, `postmaster`
+  and `abuse`, all to Neil's own mailbox. Named addresses only (no catch-all),
+  so each new club needs its own `{clubId}-admin` rule. It refuses if the bare
+  domain has MX records. Then send a test to `support@` from another account.
+  `EMAIL_INBOUND_DOMAIN` must not be set in production until this works.
+- [ ] **Postmark server token** saved as `EMAIL_PROVIDER_KEY`, once Postmark
+  approves the account (run `firebase functions:secrets:set` in a real
+  terminal).
+
 *Built so far (2026-12-12):* the provider in step 1. Production still sends
 through SMTP until the switch.
 
