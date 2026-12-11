@@ -178,6 +178,20 @@ describe('InvitesScreen', () => {
     expect(await screen.findByText(/already played with John Smith/)).toBeTruthy();
   });
 
+  it('asks a new member to confirm sessions booked with them before they joined', async () => {
+    invitesFixture = {
+      incoming: [invite({ replacesVisitorId: 'v1', sessionIds: ['s1', 's2'] })],
+      outgoing: [],
+      resolved: [],
+      loading: false,
+    };
+    render(<InvitesScreen />);
+    expect(screen.getByText(/booked to play with you before you joined/)).toBeTruthy();
+    expect(screen.getByText(/2 sessions/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Confirm' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Accept' })).toBeNull();
+  });
+
   it('declines an incoming invite', async () => {
     respondToInviteMock.mockResolvedValueOnce({ invite: invite({ status: 'declined' }), entries: [] });
     invitesFixture = { incoming: [invite({})], outgoing: [], resolved: [], loading: false };

@@ -443,6 +443,14 @@ export interface Invite extends Timestamps {
   expiresAt: IsoDateTime;
   /** <= 200 chars. */
   message?: string;
+  /**
+   * Set when this invite asks a NEW member to confirm sessions the sender
+   * had already booked with them as a visitor, before they joined (plan §21
+   * B15.1). Until it is answered those bookings stand as visitor bookings;
+   * accepting turns each into an ordinary member pairing. The sender is
+   * therefore NOT free on these sessions, unlike every other pending invite.
+   */
+  replacesVisitorId?: Id;
 }
 
 /* -------------------------------------------------------------------------- */

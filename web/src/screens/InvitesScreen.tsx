@@ -36,7 +36,8 @@ function scopeLabel(invite: Invite): string {
     const n = invite.sessionIds.length;
     return `whole series: ${n} session${n === 1 ? '' : 's'}`;
   }
-  return 'single session';
+  const n = invite.sessionIds.length;
+  return n > 1 ? `${n} sessions` : 'single session';
 }
 
 function datesLabel(invite: Invite, sessions: Session[]): string {
@@ -76,6 +77,8 @@ function inviteHeadline(invite: Invite, look: InviteLookup): string {
       : null;
     return `Team invite from ${nameOf(invite.fromMemberId)}—${team}${sName ? ` (${sName})` : ''}`;
   }
+  // Sessions booked with them before they joined, now theirs to confirm (plan §21 B15.1).
+  if (invite.replacesVisitorId) return `${nameOf(invite.fromMemberId)} booked to play with you before you joined`;
   return `${nameOf(invite.fromMemberId)} invited you`;
 }
 
@@ -234,7 +237,7 @@ export function InvitesScreen() {
                     disabled={busyId === key}
                     onClick={() => void handleAccept(item)}
                   >
-                    Accept
+                    {invite.replacesVisitorId ? 'Confirm' : 'Accept'}
                   </button>
                   <button
                     type="button"
