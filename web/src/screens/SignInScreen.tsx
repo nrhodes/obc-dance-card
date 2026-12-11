@@ -113,8 +113,8 @@ export function SignInScreen({ clubId }: { clubId?: ClubId } = {}) {
     return (
       <div className="card">
         <FrontDoorHeader club={club} />
-        <h2>Enter your code</h2>
         <EmailCodeStep
+          heading="Enter your code"
           email={email.trim().toLowerCase()}
           onVerified={handleVerified}
           onInvited={(result) => {
@@ -143,6 +143,11 @@ export function SignInScreen({ clubId }: { clubId?: ClubId } = {}) {
           autoComplete="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
+          onKeyDown={(e) => {
+            // Return does what the main button does (Neil, 2026-12-12). With
+            // the password field open, Return there signs in instead.
+            if (e.key === 'Enter') handleRequestCode();
+          }}
         />
       </div>
 

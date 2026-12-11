@@ -82,6 +82,36 @@ describe('SignInScreen — email -> code step -> verify -> signed in', () => {
     expect(document.body.textContent).not.toMatch(/click.*link/i);
   });
 
+  it('Return in the email field asks for a code, as the button does', async () => {
+    requestLoginCodeMock.mockResolvedValue({ ok: true });
+    const user = userEvent.setup();
+    render(<SignInScreen />, { wrapper: RouterWrapper });
+    await user.type(screen.getByLabelText('Email address'), 'member@example.org{Enter}');
+    await screen.findByLabelText('6-digit code');
+    expect(requestLoginCodeMock).toHaveBeenCalledWith({ email: 'member@example.org' });
+  });
+
+  it('puts the cursor in the code field, so the code can be typed straight away', async () => {
+    requestLoginCodeMock.mockResolvedValue({ ok: true });
+    verifyLoginCodeMock.mockResolvedValue({ token: 'custom-token-abc' });
+    const user = userEvent.setup();
+    render(<SignInScreen />, { wrapper: RouterWrapper });
+    await user.type(screen.getByLabelText('Email address'), 'member@example.org{Enter}');
+    const field = await screen.findByLabelText('6-digit code');
+    expect(document.activeElement).toBe(field);
+    // Typed without clicking anything, then Return.
+    await user.keyboard('123456{Enter}');
+    expect(verifyLoginCodeMock).toHaveBeenCalledWith({ email: 'member@example.org', code: '123456' });
+  });
+
+  it('Return does nothing until the address looks like one', async () => {
+    const user = userEvent.setup();
+    render(<SignInScreen />, { wrapper: RouterWrapper });
+    await user.type(screen.getByLabelText('Email address'), 'member{Enter}');
+    expect(screen.queryByLabelText('6-digit code')).toBeNull();
+    expect(requestLoginCodeMock).not.toHaveBeenCalled();
+  });
+
   it('verifies the code and signs in with the returned custom token', async () => {
     requestLoginCodeMock.mockResolvedValue({ ok: true });
     verifyLoginCodeMock.mockResolvedValue({ token: 'custom-token-abc' });
@@ -146,6 +176,27 @@ describe('SignInScreen — email -> code step -> verify -> signed in', () => {
     await screen.findByRole('alert');
     expect(screen.queryByText(/We've emailed a 6-digit code/)).toBeNull();
     expect(screen.getByText(/We couldn't send a code to member@example.org/)).toBeTruthy();
+  });
+
+  it('offers to try again, not a code field, when no code could be sent', async () => {
+    requestLoginCodeMock.mockRejectedValueOnce({ code: 'internal', message: 'x' }).mockResolvedValue({ ok: true });
+    const user = userEvent.setup();
+    render(<SignInScreen />, { wrapper: RouterWrapper });
+
+    await user.type(screen.getByLabelText('Email address'), 'member@example.org');
+    await user.click(screen.getByRole('button', { name: 'Email me a code' }));
+
+    await screen.findByRole('alert');
+    expect(screen.getByRole('heading', { level: 2, name: "Your code wasn't sent" })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Enter your code' })).toBeNull();
+    expect(screen.queryByLabelText('6-digit code')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Use a different email' })).toBeTruthy();
+
+    // Trying again, with the service back, leads to the code field as usual.
+    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    const field = await screen.findByLabelText('6-digit code');
+    expect(document.activeElement).toBe(field);
+    expect(screen.getByRole('heading', { level: 2, name: 'Enter your code' })).toBeTruthy();
   });
 
   it('shows an error when the code verifies but redeeming the token fails, instead of sitting silent', async () => {
