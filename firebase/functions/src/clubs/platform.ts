@@ -143,6 +143,10 @@ export async function updateClubHandler(req: CallableRequest<UpdateClubInput>): 
     changes.contactEmail = patch.contactEmail === null ? FieldValue.delete() : patch.contactEmail;
     fields.push('contactEmail');
   }
+  if (patch.kind !== undefined && patch.kind !== (current.kind ?? 'grassroots')) {
+    changes.kind = patch.kind;
+    fields.push('kind');
+  }
   if (patch.address !== undefined && (patch.address || undefined) !== current.address) {
     changes.address = patch.address ? patch.address : FieldValue.delete();
     fields.push('address');

@@ -24,6 +24,30 @@ export interface EmailMessage {
   subject: string;
   text: string;
   html: string;
+  /** The sender's display name, in place of the one in `EMAIL_FROM` (plan §21 B14.7). */
+  fromName?: string;
+  /** The sender's address, in place of the one in `EMAIL_FROM`. Must be on a domain the provider may send from. */
+  fromAddress?: string;
+  /** Where a reply goes. Without it a reply goes to the sender's address. */
+  replyTo?: string;
+}
+
+/**
+ * Who a message is from: `EMAIL_FROM` ("Name <address>" or a bare address),
+ * with the message's own name and address in place of either part.
+ */
+export function senderOf(msg: Pick<EmailMessage, 'fromName' | 'fromAddress'>): { name?: string; address: string } {
+  const configured = (process.env.EMAIL_FROM ?? '').trim();
+  const parts = /^"?([^"<]*?)"?\s*<([^>]+)>$/.exec(configured);
+  const name = msg.fromName ?? (parts ? parts[1]!.trim() : '');
+  const address = msg.fromAddress ?? (parts ? parts[2]!.trim() : configured);
+  return name ? { name, address } : { address };
+}
+
+/** `"Name" <address>`. A display name is someone's text: nothing in it may end the quoted part or start a header. */
+export function formatSender(sender: { name?: string; address: string }): string {
+  if (!sender.name) return sender.address;
+  return `"${sender.name.replace(/["\\\r\n]+/g, ' ').replace(/\s+/g, ' ').trim()}" <${sender.address}>`;
 }
 
 export interface EmailProvider {
@@ -79,6 +103,8 @@ class ConsoleEmailProvider implements EmailProvider {
       await db.collection(EMULATOR_OUTBOX).doc(randomUUID()).set({
         kind: 'email',
         to: msg.to,
+        from: formatSender(senderOf(msg)),
+        ...(msg.replyTo ? { replyTo: msg.replyTo } : {}),
         subject: msg.subject,
         text: msg.text,
         createdAt: new Date().toISOString(),
@@ -113,7 +139,8 @@ class SmtpEmailProvider implements EmailProvider {
 
   async send(msg: EmailMessage): Promise<void> {
     await this.getTransporter().sendMail({
-      from: process.env.EMAIL_FROM,
+      from: senderOf(msg),
+      ...(msg.replyTo ? { replyTo: msg.replyTo } : {}),
       to: msg.to,
       subject: msg.subject,
       text: msg.text,
@@ -168,7 +195,8 @@ export class PostmarkEmailProvider implements EmailProvider {
       method: 'POST',
       headers: this.headers(),
       body: JSON.stringify({
-        From: process.env.EMAIL_FROM,
+        From: formatSender(senderOf(msg)),
+        ...(msg.replyTo ? { ReplyTo: msg.replyTo } : {}),
         To: msg.to,
         Subject: msg.subject,
         TextBody: msg.text,

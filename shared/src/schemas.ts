@@ -7,7 +7,7 @@
  */
 
 import { z } from 'zod';
-import { AUDIT_ACTIONS, CLUB_STATUSES, MEMBER_GRADES, MEMBER_INVITES_MODES, MEMBER_ROLES, SCORING_TYPES, SERIES_FORMATS, SESSION_KINDS, WEEKDAYS } from './enums.js';
+import { AUDIT_ACTIONS, CLUB_KINDS, CLUB_STATUSES, MEMBER_GRADES, MEMBER_INVITES_MODES, MEMBER_ROLES, SCORING_TYPES, SERIES_FORMATS, SESSION_KINDS, WEEKDAYS } from './enums.js';
 
 /* ------------------------------- primitives ------------------------------ */
 
@@ -629,6 +629,8 @@ export const UpdateClubPatchSchema = z
     /** The club's own web addresses (hosts, no scheme or path); `null` or empty clears them. */
     hostnames: z.array(hostname).max(5).nullable().optional(),
     status: z.enum(CLUB_STATUSES).optional(),
+    /** Whether the club has approved the programme; decides how its emails are signed (plan §21 B14.7). */
+    kind: z.enum(CLUB_KINDS).optional(),
   })
   .strict();
 export type UpdateClubPatch = z.infer<typeof UpdateClubPatchSchema>;

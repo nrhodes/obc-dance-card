@@ -182,6 +182,20 @@ describe('PlatformScreen', () => {
     });
   });
 
+  it('marks a club official, and says so on its card', async () => {
+    updateClubMock.mockResolvedValue({ club: {}, changed: true });
+    const user = userEvent.setup();
+    render(<PlatformScreen />);
+    const orewa = await screen.findByRole('region', { name: 'Orewa Bridge Club' });
+    expect(orewa.textContent).toContain('grassroots');
+
+    await user.click(within(orewa).getByRole('button', { name: 'Rename' }));
+    const dialog = screen.getByRole('dialog');
+    await user.selectOptions(within(dialog).getByLabelText('Emails are sent as'), 'official');
+    await user.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+    expect(updateClubMock).toHaveBeenLastCalledWith({ clubId: 'orewa', patch: { kind: 'official' } });
+  });
+
   it('sets a club’s web addresses as bare hosts, and refuses something that is not a host', async () => {
     updateClubMock.mockResolvedValue({ club: {}, changed: true });
     const user = userEvent.setup();

@@ -52,7 +52,7 @@ describe('PostmarkEmailProvider', () => {
     expect(init.method).toBe('POST');
     expect((init.headers as Record<string, string>)['X-Postmark-Server-Token']).toBe('test-server-token');
     expect(JSON.parse(init.body as string)).toEqual({
-      From: 'Bridge Programme <signin@mail.example.nz>',
+      From: '"Bridge Programme" <signin@mail.example.nz>',
       To: 'pat@example.org',
       Subject: 'Your sign-in code',
       TextBody: 'Your sign-in code is: 123456',
@@ -62,6 +62,21 @@ describe('PostmarkEmailProvider', () => {
       TrackLinks: 'None',
     });
     expect(logged).toEqual([{ event: 'email_sent', fields: { provider: 'postmark', toDomain: 'example.org' } }]);
+  });
+
+  it('sends a club’s message under its own name and address, with replies going where it says', async () => {
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ ErrorCode: 0, Message: 'OK' }), { status: 200 }));
+    await new PostmarkEmailProvider().send({
+      ...message,
+      fromName: 'Bridge Programme (Test Club)',
+      fromAddress: 'testclub@mail.example.nz',
+      replyTo: 'testclub-admin@example.nz',
+    });
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(JSON.parse(init.body as string)).toMatchObject({
+      From: '"Bridge Programme (Test Club)" <testclub@mail.example.nz>',
+      ReplyTo: 'testclub-admin@example.nz',
+    });
   });
 
   it('throws when Postmark refuses, and keeps the address, the code and Postmark\'s own wording out of it', async () => {

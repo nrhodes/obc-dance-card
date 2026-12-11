@@ -34,6 +34,7 @@ import { clubContactEmail, clubOf, clubRecord } from '../lib/clubs.js';
 import { createNotification } from '../notifications/create.js';
 import { sendMatchmakingAlerts } from '../notifications/matchmaking.js';
 import { getEmailProvider } from '../email/provider.js';
+import { clubEmail } from '../email/clubSender.js';
 import { visitorCancelledEmail } from '../email/templates/visitorCourtesy.js';
 import {
   assertForceAllowed,
@@ -412,7 +413,7 @@ export async function cancelEntryHandler(req: CallableRequest<CancelEntryInput>)
       // The cancellation has already committed; a mail failure must never
       // turn it into an error for the member (security review 2026-11-17, T1).
       try {
-        await getEmailProvider().send({ to: visitor.email, subject: content.subject, text: content.text, html: content.html });
+        await getEmailProvider().send(clubEmail(club, visitor.email, content));
       } catch {
         logger.warn('visitor_email_failed', { kind: 'cancelled' });
       }

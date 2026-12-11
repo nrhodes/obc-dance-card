@@ -27,6 +27,7 @@ import type {
   SessionKind,
   TeamStatus,
   Weekday,
+  ClubKind,
   ClubStatus,
   PlatformAuditAction,
   MemberInvitationStatus,
@@ -120,6 +121,13 @@ export interface Club extends Timestamps {
   /** IANA zone the club's dates and cutoffs are reckoned in. */
   timezone: string;
   status: ClubStatus;
+  /**
+   * Whether the club itself has approved the programme (plan §21 B14.7).
+   * Decides how its emails are signed. Absent means `'grassroots'`: mail must
+   * never look as though the committee sent it unless a platform admin has
+   * said the club is official.
+   */
+  kind?: ClubKind;
   /** Accent colour for this club's badge, `#rrggbb`. Optional. */
   colour?: string;
   /**

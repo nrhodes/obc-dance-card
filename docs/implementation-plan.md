@@ -1979,8 +1979,32 @@ Relaxing alignment and adding a report address is optional and not done.
 3. The inbound addresses, and `support@` shown in the app.
 4. A club's own sending domain, when an official club asks.
 
+*To do by hand (Neil), as of 2026-12-12:*
+
+- [ ] **Forwarding at Squarespace.** Domains → `bridgeprogramme.nz` → Email
+  Forwarding → Add rule, one each for `support`, `orewa-admin`, `postmaster`
+  and `abuse`, all to Neil's own mailbox. Named addresses only (no catch-all),
+  so each new club needs its own `{clubId}-admin` rule. It refuses if the bare
+  domain has MX records. Then send a test to `support@` from another account.
+  `EMAIL_INBOUND_DOMAIN` must not be set in production until this works.
+- [ ] **Postmark server token** saved as `EMAIL_PROVIDER_KEY`, once Postmark
+  approves the account (run `firebase functions:secrets:set` in a real
+  terminal).
+
 *Built so far (2026-12-12):* the provider in step 1. Production still sends
 through SMTP until the switch.
+
+*Step 2, first part (2026-12-12):* `Club.kind` (`official` or `grassroots`;
+absent means grassroots), set by a platform admin in the club's Rename dialog.
+`email/clubSender.ts` signs every email sent for one club: invitations, "you're
+in", the closing note, and both visitor courtesy emails. The From name and the
+grassroots footer apply at once, on any provider. The addresses wait for two
+settings, so they can be switched on with Postmark and the forwarding rather
+than before: `EMAIL_SENDING_DOMAIN` (From becomes `{clubId}@` that domain) and
+`EMAIL_INBOUND_DOMAIN` (a grassroots Reply-To becomes `{clubId}-admin@` that
+domain). An official club's Reply-To is its `contactEmail` regardless. Not yet
+done: notification and digest emails, which are addressed to a person and
+carry no club; and broadcasts on the broadcast stream.
 
 #### B14.8 Staging
 
