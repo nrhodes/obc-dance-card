@@ -25,12 +25,36 @@ function notify(): void {
   listeners.forEach((listener) => listener());
 }
 
+/** Coming back to the tab asks for a new version at most this often. */
+const RECHECK_MIN_INTERVAL_MS = 60_000;
+
+/**
+ * A browser looks for a new service worker when a page loads. A tab left
+ * open (on the sign-in page, say) never loads again, so it kept running the
+ * build it started with—days old, fixes and all missing (Neil, 2026-12-12).
+ * Whenever the tab comes back into view, ask again; a new build then arrives
+ * through `onNeedRefresh` like any other.
+ */
+function recheckOnReturn(registration: ServiceWorkerRegistration): void {
+  let lastCheck = Date.now();
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible' || !navigator.onLine) return;
+    if (Date.now() - lastCheck < RECHECK_MIN_INTERVAL_MS) return;
+    lastCheck = Date.now();
+    // Offline, or the server unreachable: the next return tries again.
+    registration.update().catch(() => undefined);
+  });
+}
+
 function ensureRegistered(): void {
   if (updateSW) return;
   updateSW = registerSW({
     onNeedRefresh() {
       needsRefresh = true;
       notify();
+    },
+    onRegisteredSW(_swUrl, registration) {
+      if (registration) recheckOnReturn(registration);
     },
   });
 }
