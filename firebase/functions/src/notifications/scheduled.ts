@@ -27,7 +27,7 @@ import { activePersonIds, allClubs, brandNameFor } from '../lib/clubs.js';
 import { audit } from '../lib/audit.js';
 import { BatchWriter } from '../lib/batchWriter.js';
 import { logger } from '../lib/logger.js';
-import { SMTP_SECRETS } from '../lib/secrets.js';
+import { EMAIL_SECRETS } from '../lib/secrets.js';
 import { getEmailProvider } from '../email/provider.js';
 import { digestEmail } from '../email/templates/digest.js';
 import { createNotification } from './create.js';
@@ -129,7 +129,7 @@ async function sendSessionRemindersForClub(cp: ClubPaths, now: Date): Promise<nu
 }
 
 export const sendSessionReminders = onSchedule(
-  { schedule: '0 8 * * *', timeZone: NZ_TIME_ZONE, region: REGION, secrets: SMTP_SECRETS },
+  { schedule: '0 8 * * *', timeZone: NZ_TIME_ZONE, region: REGION, secrets: EMAIL_SECRETS },
   async () => {
     await runSendSessionReminders();
   },
@@ -185,7 +185,7 @@ export async function runSendDailyDigest(now: Date = new Date()): Promise<Digest
 }
 
 export const sendDailyDigest = onSchedule(
-  { schedule: '0 17 * * *', timeZone: NZ_TIME_ZONE, region: REGION, secrets: SMTP_SECRETS },
+  { schedule: '0 17 * * *', timeZone: NZ_TIME_ZONE, region: REGION, secrets: EMAIL_SECRETS },
   async () => {
     await runSendDailyDigest();
   },

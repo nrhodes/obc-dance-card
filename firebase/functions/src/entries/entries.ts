@@ -28,7 +28,7 @@ import { db } from '../lib/admin.js';
 import { audit } from '../lib/audit.js';
 import { callableOptions } from '../lib/callable.js';
 import { logger } from '../lib/logger.js';
-import { SMTP_SECRETS } from '../lib/secrets.js';
+import { EMAIL_SECRETS } from '../lib/secrets.js';
 import { requireMember, resolveActingMember } from '../lib/context.js';
 import { clubContactEmail, clubOf, clubRecord } from '../lib/clubs.js';
 import { createNotification } from '../notifications/create.js';
@@ -424,4 +424,4 @@ export async function cancelEntryHandler(req: CallableRequest<CancelEntryInput>)
 
 // Binds the SMTP secrets: cancelEntry sends the visitor cancellation email
 // itself (security review 2026-11-17, T1).
-export const cancelEntry = onCall({ ...callableOptions, secrets: SMTP_SECRETS }, cancelEntryHandler);
+export const cancelEntry = onCall({ ...callableOptions, secrets: EMAIL_SECRETS }, cancelEntryHandler);
