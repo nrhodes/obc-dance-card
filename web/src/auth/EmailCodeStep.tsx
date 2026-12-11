@@ -110,7 +110,7 @@ export function EmailCodeStep({
   const sentAtLeastOnce = state.phase === 'sent' || state.phase === 'verifying' || state.resendAvailableAt !== null;
   const intro = sentAtLeastOnce
     ? (introText ?? `We've emailed a 6-digit code to ${email}. It's valid for 10 minutes.`)
-    : state.phase === 'sending'
+    : state.error === null || state.phase === 'sending'
       ? `Sending a 6-digit code to ${email}…`
       : `We couldn't send a code to ${email}.`;
   const error = state.error ?? afterVerifyError;
@@ -126,7 +126,11 @@ export function EmailCodeStep({
   // The cursor is in the code field whenever the field appears, so the person
   // can type the code straight away (Neil, 2026-12-12). That includes after
   // "Try again", when the field replaces the could-not-send message.
-  const showsCodeField = sentAtLeastOnce || state.phase === 'sending';
+  // "Could not send" needs an actual failure. Before the first request has
+  // even started there is no error yet, and treating that instant as a
+  // failure flashed the wrong page (and its buttons) for one render.
+  const sendFailed = !sentAtLeastOnce && state.phase !== 'sending' && state.error !== null;
+  const showsCodeField = !sendFailed;
   useEffect(() => {
     if (showsCodeField) codeInput.current?.focus();
   }, [showsCodeField]);

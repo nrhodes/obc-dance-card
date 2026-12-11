@@ -178,6 +178,18 @@ describe('SignInScreen — email -> code step -> verify -> signed in', () => {
     expect(screen.getByText(/We couldn't send a code to member@example.org/)).toBeTruthy();
   });
 
+  it('never shows the could-not-send page while the first code is still on its way', async () => {
+    // The request never settles: whatever is on screen is the "sending" state.
+    requestLoginCodeMock.mockReturnValue(new Promise(() => {}));
+    const user = userEvent.setup();
+    render(<SignInScreen />, { wrapper: RouterWrapper });
+    await user.type(screen.getByLabelText('Email address'), 'member@example.org{Enter}');
+    expect(screen.getByLabelText('6-digit code')).toBeTruthy();
+    expect(screen.getByText('Sending a 6-digit code to member@example.org…')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('offers to try again, not a code field, when no code could be sent', async () => {
     requestLoginCodeMock.mockRejectedValueOnce({ code: 'internal', message: 'x' }).mockResolvedValue({ ok: true });
     const user = userEvent.setup();
