@@ -20,7 +20,7 @@ import { db } from '../lib/admin.js';
 import { audit } from '../lib/audit.js';
 import { callableOptions } from '../lib/callable.js';
 import { logger } from '../lib/logger.js';
-import { SMTP_SECRETS } from '../lib/secrets.js';
+import { EMAIL_SECRETS } from '../lib/secrets.js';
 import { requireMember, resolveActingMember } from '../lib/context.js';
 import { clubContactEmail, clubOf, clubRecord } from '../lib/clubs.js';
 import { getEmailProvider } from '../email/provider.js';
@@ -171,4 +171,4 @@ export async function signUpWithVisitorHandler(
 // Binds the SMTP secrets: this callable sends the visitor courtesy email
 // itself (security review 2026-11-17, T1 — it was exported with the bare
 // options, so the secret read threw after the transaction had committed).
-export const signUpWithVisitor = onCall({ ...callableOptions, secrets: SMTP_SECRETS }, signUpWithVisitorHandler);
+export const signUpWithVisitor = onCall({ ...callableOptions, secrets: EMAIL_SECRETS }, signUpWithVisitorHandler);

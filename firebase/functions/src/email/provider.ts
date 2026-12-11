@@ -2,10 +2,12 @@
  * Email adapter (plan §11). Selected by `EMAIL_PROVIDER`:
  *  - `console` (default, emulator-friendly): logs the recipient's domain only,
  *    and prints the full message to stdout outside production.
- *  - `smtp`: Google Workspace SMTP relay via `nodemailer` (plan §19 "prefer
- *    the Workspace SMTP route").
- *  - `postmark` / `sendgrid`: not implemented yet (plan's stated fallback if
- *    SMTP deliverability is poor) — stubbed to fail loudly rather than
+ *  - `postmark` (plan §21 B14.7, production since the move off Gmail):
+ *    Postmark's HTTP API with the project's own server token.
+ *  - `smtp`: an SMTP relay via `nodemailer`. Was production until 2026-12
+ *    through one personal Gmail account, whose app password Google revoked
+ *    without notice and stopped every sign-in code. Kept as a fallback.
+ *  - `sendgrid`: not implemented — stubbed to fail loudly rather than
  *    silently drop mail.
  */
 import nodemailer, { type Transporter } from 'nodemailer';
@@ -13,7 +15,7 @@ import { randomUUID } from 'node:crypto';
 import { db } from '../lib/admin.js';
 import { logger } from '../lib/logger.js';
 import { isDeployed } from '../lib/runtime.js';
-import { SMTP_PASS, SMTP_USER } from '../lib/secrets.js';
+import { EMAIL_PROVIDER_KEY, SMTP_PASS, SMTP_USER } from '../lib/secrets.js';
 
 export { isDeployed };
 
@@ -121,6 +123,80 @@ class SmtpEmailProvider implements EmailProvider {
   }
 }
 
+const POSTMARK_API = 'https://api.postmarkapp.com';
+/** A send that has not answered in this long has failed; a login code is useless later anyway. */
+const POSTMARK_TIMEOUT_MS = 10_000;
+
+/** What Postmark says when it refuses: a numeric code and a sentence. Neither carries the recipient. */
+interface PostmarkError {
+  ErrorCode?: number;
+  Message?: string;
+}
+
+/**
+ * Postmark's transactional API (https://postmarkapp.com/developer/api/email-api).
+ * One HTTPS request per message, authenticated by the server token.
+ *
+ * Open and link tracking are switched off on every message: the emails carry
+ * no links by design (plan §8.1), and nobody's reading habits are our business.
+ */
+export class PostmarkEmailProvider implements EmailProvider {
+  private headers(): Record<string, string> {
+    return {
+      Accept: 'application/json',
+      'Content-Type': 'application/json',
+      'X-Postmark-Server-Token': EMAIL_PROVIDER_KEY.value(),
+    };
+  }
+
+  /**
+   * An authenticated request that sends nothing (`GET /server`): the same
+   * TLS handshake and token check a send performs, so the unknown-address
+   * path of `requestLoginCode` costs about what the known one does.
+   */
+  async warm(): Promise<void> {
+    const res = await fetch(`${POSTMARK_API}/server`, {
+      method: 'GET',
+      headers: this.headers(),
+      signal: AbortSignal.timeout(POSTMARK_TIMEOUT_MS),
+    });
+    await res.arrayBuffer();
+  }
+
+  async send(msg: EmailMessage): Promise<void> {
+    const res = await fetch(`${POSTMARK_API}/email`, {
+      method: 'POST',
+      headers: this.headers(),
+      body: JSON.stringify({
+        From: process.env.EMAIL_FROM,
+        To: msg.to,
+        Subject: msg.subject,
+        TextBody: msg.text,
+        HtmlBody: msg.html,
+        MessageStream: process.env.POSTMARK_MESSAGE_STREAM ?? 'outbound',
+        TrackOpens: false,
+        TrackLinks: 'None',
+      }),
+      signal: AbortSignal.timeout(POSTMARK_TIMEOUT_MS),
+    });
+    if (!res.ok) {
+      const body = (await res.json().catch(() => ({}))) as PostmarkError;
+      // Postmark's code says why (406 = the address is inactive after a
+      // bounce or complaint; 10 = bad token). Its message can name the
+      // recipient, so only the code is logged or thrown.
+      logger.error('email_send_failed', {
+        provider: 'postmark',
+        status: res.status,
+        errorCode: body.ErrorCode ?? null,
+        toDomain: emailDomain(msg.to),
+      });
+      throw new Error(`Postmark refused the message (HTTP ${res.status}, code ${body.ErrorCode ?? 'unknown'}).`);
+    }
+    await res.arrayBuffer();
+    logger.info('email_sent', { provider: 'postmark', toDomain: emailDomain(msg.to) });
+  }
+}
+
 class NotImplementedEmailProvider implements EmailProvider {
   constructor(private readonly name: string) {}
 
@@ -143,6 +219,7 @@ export function getEmailProvider(): EmailProvider {
     case 'console':
       return new ConsoleEmailProvider();
     case 'postmark':
+      return new PostmarkEmailProvider();
     case 'sendgrid':
       return new NotImplementedEmailProvider(provider);
     default:

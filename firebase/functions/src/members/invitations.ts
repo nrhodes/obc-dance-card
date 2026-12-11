@@ -59,7 +59,7 @@ import { requireAdmin, requireMember } from '../lib/context.js';
 import { logger } from '../lib/logger.js';
 import { parseInput } from '../lib/parseInput.js';
 import { assertRateLimit } from '../lib/rateLimit.js';
-import { SMTP_SECRETS } from '../lib/secrets.js';
+import { EMAIL_SECRETS } from '../lib/secrets.js';
 import { provisionMember } from '../admin/provisionMember.js';
 import { getEmailProvider } from '../email/provider.js';
 import type { EmailContent } from '../email/templates/loginCode.js';
@@ -514,7 +514,7 @@ export async function inviteMemberHandler(req: CallableRequest<InviteMemberInput
   };
 }
 
-export const inviteMember = onCall({ ...callableOptions, secrets: SMTP_SECRETS }, inviteMemberHandler);
+export const inviteMember = onCall({ ...callableOptions, secrets: EMAIL_SECRETS }, inviteMemberHandler);
 
 /* -------------------------- withdrawMemberInvitation ----------------------- */
 
@@ -550,7 +550,7 @@ export async function withdrawMemberInvitationHandler(
 }
 
 export const withdrawMemberInvitation = onCall(
-  { ...callableOptions, secrets: SMTP_SECRETS },
+  { ...callableOptions, secrets: EMAIL_SECRETS },
   withdrawMemberInvitationHandler,
 );
 
@@ -609,7 +609,7 @@ export async function decideMemberInvitationHandler(
 }
 
 export const decideMemberInvitation = onCall(
-  { ...callableOptions, secrets: SMTP_SECRETS },
+  { ...callableOptions, secrets: EMAIL_SECRETS },
   decideMemberInvitationHandler,
 );
 
@@ -697,7 +697,7 @@ export async function respondToMemberInvitationHandler(
 }
 
 export const respondToMemberInvitation = onCall(
-  { ...callableOptions, secrets: SMTP_SECRETS },
+  { ...callableOptions, secrets: EMAIL_SECRETS },
   respondToMemberInvitationHandler,
 );
 
@@ -830,7 +830,7 @@ export async function runMemberInvitationsNightly(nowMs: number = Date.now()): P
 
 /** 03:45 Pacific/Auckland daily, after `purgeExpired` (03:30). */
 export const memberInvitationsNightly = onSchedule(
-  { schedule: '45 3 * * *', timeZone: 'Pacific/Auckland', region: 'australia-southeast1', secrets: SMTP_SECRETS },
+  { schedule: '45 3 * * *', timeZone: 'Pacific/Auckland', region: 'australia-southeast1', secrets: EMAIL_SECRETS },
   async () => {
     await runMemberInvitationsNightly();
   },

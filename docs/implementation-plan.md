@@ -1931,6 +1931,57 @@ the right club, and are not recommended.
   against the new provider's API. The provider becomes another processor of member
   email addresses and must be named in the privacy policy (§8.1 "Privacy law").
 
+##### Settled with Neil, 2026-12-12
+
+What forced it: on 2026-12-11 Google stopped accepting the Gmail app password
+and no sign-in code could be sent to anyone until it was replaced.
+
+- **Provider: Postmark.** Mailtrap and Resend were compared and not chosen.
+  Start on the free plan (100 a month; production sent 31 in the 30 days to
+  2026-12-12) and move to Basic before a club goes live for all its members:
+  the free plan refuses mail over its limit, sign-in codes included.
+- **Two kinds of club.** `official`: the club has approved the programme.
+  `grassroots`: members brought it in. Orewa is grassroots today.
+
+  | | Official | Grassroots |
+  |---|---|---|
+  | From address | the club's own domain once its DNS is verified; otherwise `{clubId}@mail.bridgeprogramme.nz` | `{clubId}@mail.bridgeprogramme.nz` |
+  | From name | the club's name | `Bridge Programme (Club Name)` |
+  | Reply-To | the club's `contactEmail` | `{clubId}-admin@bridgeprogramme.nz` |
+  | Footer | none | "Sent by Bridge Programme for members of Club Name. Not an official club mailing." |
+
+  A grassroots club's committee must never find mail that looks as though they
+  sent it. A platform admin moves a club from one to the other.
+- **Sending is from a subdomain**, `mail.bridgeprogramme.nz`, so nothing sent
+  in bulk can harm the main domain. Sign-in codes come from
+  `signin@mail.bridgeprogramme.nz`.
+- **Addresses people can write to**, on the main domain: `support@` (help with
+  the programme; shown on Help, Privacy and in footers), `{clubId}-admin@` (a
+  club's administrators; survives a change of secretary), `postmaster@` and
+  `abuse@` (to support). **Forwarding is set up by hand** per club at the
+  registrar; following the app's admin list automatically is not built.
+- **Admin broadcasts go on Postmark's broadcast stream**, everything else on
+  the transactional one. Declared to Postmark in the account application.
+
+*DNS as it stands (2026-12-12):* Postmark's DKIM key and Return-Path CNAME are
+on `mail.bridgeprogramme.nz` and verified. The registrar's preset already
+publishes `p=reject; sp=reject` DMARC with strict alignment, `v=spf1 -all` and
+an empty DKIM key on the bare domain; mail from the subdomain passes on DKIM.
+Relaxing alignment and adding a report address is optional and not done.
+
+*Build order:*
+
+1. The Postmark provider behind `EMAIL_PROVIDER`; every sender binds its key.
+   Then the switch: `EMAIL_PROVIDER=postmark` and the new `EMAIL_FROM`, with
+   the privacy page naming Postmark. SMTP stays configured as the fallback.
+2. Per-club identity on the club record (kind, From name, Reply-To, footer),
+   set from the Platform screen; broadcasts on the broadcast stream.
+3. The inbound addresses, and `support@` shown in the app.
+4. A club's own sending domain, when an official club asks.
+
+*Built so far (2026-12-12):* the provider in step 1. Production still sends
+through SMTP until the switch.
+
 #### B14.8 Staging
 
 Each stage ships on its own. The order puts the data model first with no visible
