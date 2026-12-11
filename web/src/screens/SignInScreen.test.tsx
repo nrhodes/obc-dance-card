@@ -79,6 +79,23 @@ describe('SignInScreen — email -> code step -> verify -> signed in', () => {
     expect(document.body.textContent).not.toMatch(/click.*link/i);
   });
 
+  it('Return in the email field asks for a code, as the button does', async () => {
+    requestLoginCodeMock.mockResolvedValue({ ok: true });
+    const user = userEvent.setup();
+    render(<SignInScreen />, { wrapper: RouterWrapper });
+    await user.type(screen.getByLabelText('Email address'), 'member@example.org{Enter}');
+    await screen.findByLabelText('6-digit code');
+    expect(requestLoginCodeMock).toHaveBeenCalledWith({ email: 'member@example.org' });
+  });
+
+  it('Return does nothing until the address looks like one', async () => {
+    const user = userEvent.setup();
+    render(<SignInScreen />, { wrapper: RouterWrapper });
+    await user.type(screen.getByLabelText('Email address'), 'member{Enter}');
+    expect(screen.queryByLabelText('6-digit code')).toBeNull();
+    expect(requestLoginCodeMock).not.toHaveBeenCalled();
+  });
+
   it('verifies the code and signs in with the returned custom token', async () => {
     requestLoginCodeMock.mockResolvedValue({ ok: true });
     verifyLoginCodeMock.mockResolvedValue({ token: 'custom-token-abc' });
