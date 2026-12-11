@@ -81,7 +81,7 @@ function InvitationCard({
               firstName: firstName.trim(),
               lastName: lastName.trim(),
               grade: grade!,
-              ...(phone.trim() ? { phone: phone.trim() } : {}),
+              phone: phone.trim(),
               ...(nzbNumber ? { nzbNumber } : {}),
             }
           : stopEmails
@@ -124,7 +124,8 @@ function InvitationCard({
     );
   }
 
-  const canAccept = firstName.trim().length > 0 && lastName.trim().length > 0 && grade !== null && !busy;
+  const canAccept =
+    firstName.trim().length > 0 && lastName.trim().length > 0 && phone.trim().length > 0 && grade !== null && !busy;
 
   return (
     <section className="invitation-card" aria-label={offer.clubName}>
@@ -147,8 +148,19 @@ function InvitationCard({
         <input id={`${key}-last`} type="text" maxLength={80} autoComplete="family-name" value={lastName} onChange={(e) => setLastName(e.target.value)} />
       </div>
       <div className="field">
-        <label htmlFor={`${key}-phone`}>Phone (optional)</label>
-        <input id={`${key}-phone`} type="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
+        <label htmlFor={`${key}-phone`}>Phone</label>
+        <input
+          id={`${key}-phone`}
+          type="tel"
+          autoComplete="tel"
+          maxLength={40}
+          aria-describedby={`${key}-phone-hint`}
+          value={phone}
+          onChange={(e) => setPhone(e.target.value)}
+        />
+        <p className="muted" id={`${key}-phone-hint`}>
+          The club checks this against its own list of members.
+        </p>
       </div>
       <fieldset className="fieldset-plain">
         <legend>Your grade</legend>

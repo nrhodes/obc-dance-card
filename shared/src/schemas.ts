@@ -762,8 +762,10 @@ export const RespondToMemberInvitationInputSchema = z
     stopEmails: z.boolean().optional(),
   })
   .strict()
-  .refine((v) => !v.accept || (!!v.firstName && !!v.lastName && !!v.grade), {
-    message: 'firstName, lastName and grade are required to accept',
+  // A phone number is required too (Neil, 2026-12-12): it is what an admin
+  // checks against the club's own list to see that this person is a member.
+  .refine((v) => !v.accept || (!!v.firstName && !!v.lastName && !!v.grade && !!v.phone), {
+    message: 'firstName, lastName, phone and grade are required to accept',
   });
 export type RespondToMemberInvitationInput = z.infer<typeof RespondToMemberInvitationInputSchema>;
 

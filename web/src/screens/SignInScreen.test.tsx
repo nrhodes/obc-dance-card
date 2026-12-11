@@ -399,11 +399,13 @@ describe('SignInScreen: an invited address (plan B15.1)', () => {
     const user = await reachInvitation({ ticket: TICKET, invitations: [offer] });
     expect(screen.getByText(/Alex Smith and Jo Brown invited you to join Test Bridge Club/)).toBeTruthy();
     expect(signInWithCustomTokenMock).not.toHaveBeenCalled();
-    // A grade is required before Accept does anything.
+    // A grade and a phone number are required before Accept does anything.
     expect((screen.getByRole('button', { name: 'Accept' }) as HTMLButtonElement).disabled).toBe(true);
 
     respondMock.mockResolvedValue({ outcome: 'waiting' });
     await user.click(screen.getByLabelText('Not sure'));
+    expect((screen.getByRole('button', { name: 'Accept' }) as HTMLButtonElement).disabled).toBe(true);
+    await user.type(screen.getByLabelText('Phone'), ' 021 555 0100 ');
     await user.type(screen.getByLabelText('NZ Bridge number (optional)'), '12-345');
     await user.click(screen.getByRole('button', { name: 'Accept' }));
     expect(respondMock).toHaveBeenCalledWith({
@@ -414,6 +416,7 @@ describe('SignInScreen: an invited address (plan B15.1)', () => {
       firstName: 'Pat',
       lastName: 'Jones',
       grade: 'Unknown',
+      phone: '021 555 0100',
       nzbNumber: '12345',
     });
     expect(await screen.findByText(/An administrator at Test Bridge Club confirms each new member/)).toBeTruthy();
@@ -424,6 +427,7 @@ describe('SignInScreen: an invited address (plan B15.1)', () => {
     const user = await reachInvitation({ ticket: TICKET, invitations: [offer] });
     respondMock.mockResolvedValue({ outcome: 'joined', token: 'new-member-token' });
     await user.click(screen.getByLabelText('Intermediate'));
+    await user.type(screen.getByLabelText('Phone'), '021 555 0100');
     await user.click(screen.getByRole('button', { name: 'Accept' }));
     await vi.waitFor(() => expect(signInWithCustomTokenMock).toHaveBeenCalledWith({}, 'new-member-token'));
   });
