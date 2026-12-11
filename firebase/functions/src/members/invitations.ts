@@ -62,6 +62,7 @@ import { assertRateLimit } from '../lib/rateLimit.js';
 import { EMAIL_SECRETS } from '../lib/secrets.js';
 import { provisionMember } from '../admin/provisionMember.js';
 import { getEmailProvider } from '../email/provider.js';
+import { clubEmail } from '../email/clubSender.js';
 import type { EmailContent } from '../email/templates/loginCode.js';
 import {
   memberInvitationClosedEmail,
@@ -115,9 +116,9 @@ async function suppress(emailLower: string): Promise<void> {
 }
 
 /** A mail failure must never undo, or turn into an error for, what has already been saved. */
-async function sendQuietly(to: string, content: EmailContent, kind: string): Promise<void> {
+async function sendQuietly(club: Club, to: string, content: EmailContent, kind: string): Promise<void> {
   try {
-    await getEmailProvider().send({ to, subject: content.subject, text: content.text, html: content.html });
+    await getEmailProvider().send(clubEmail(club, to, content));
   } catch {
     logger.warn('member_invitation_email_failed', { kind });
   }
@@ -290,7 +291,7 @@ async function joinIfReady(
 
   const webAddress = clubWebAddress(club);
   if (opts.emailNewMember && webAddress) {
-    await sendQuietly(invitation.emailLower, memberJoinedEmail({ clubName: club.name, webAddress }), 'joined');
+    await sendQuietly(club, invitation.emailLower, memberJoinedEmail({ clubName: club.name, webAddress }), 'joined');
   }
 
   return { memberId, invitation: { ...invitation, status: 'joined', closedAt: now, memberId } };
@@ -318,7 +319,8 @@ export async function closeInvitation(
   });
   if (!closed) return null;
 
-  const club = await clubName(cp);
+  const clubRec = await clubRecord(cp);
+  const club = clubRec.name;
   if (opts.tell === 'inviters') {
     const name = fullName(closed);
     await notifyAll(
@@ -332,7 +334,7 @@ export async function closeInvitation(
     );
   }
   if (closed.acceptedAt) {
-    await sendQuietly(closed.emailLower, memberInvitationClosedEmail({ clubName: club }), 'closed');
+    await sendQuietly(clubRec, closed.emailLower, memberInvitationClosedEmail({ clubName: club }), 'closed');
   }
   return closed;
 }
@@ -495,6 +497,7 @@ export async function inviteMemberHandler(req: CallableRequest<InviteMemberInput
     // way, so "Don't email me again" is not something they can detect.
     if (!(await isSuppressed(emailLower))) {
       await sendQuietly(
+        club,
         emailLower,
         memberInvitationEmail({
           clubName: club.name,

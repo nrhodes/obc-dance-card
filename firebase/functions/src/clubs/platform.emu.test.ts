@@ -255,6 +255,12 @@ describe('a club’s front door (plan §21 B14.9)', () => {
     const set = await patch(CLUB_ID, { hostnames: [HOST], contactEmail: 'office@front.example.org' });
     expect(set.club.hostnames).toEqual([HOST]);
 
+    // Grassroots until a platform admin says otherwise (plan B14.7).
+    expect(set.club.kind).toBeUndefined();
+    expect((await patch(CLUB_ID, { kind: 'grassroots' })).changed).toBe(false);
+    expect((await patch(CLUB_ID, { kind: 'official' })).club.kind).toBe('official');
+    expect((await patch(CLUB_ID, { kind: 'grassroots' })).club.kind).toBe('grassroots');
+
     const byHost = await ask({ host: HOST });
     expect(byHost.club).toMatchObject({ id: CLUB_ID, name: before });
     expect(Object.keys(byHost.club!).sort().filter((k) => k !== 'colour')).toEqual(['id', 'name', 'shortName']);

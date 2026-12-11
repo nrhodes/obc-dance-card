@@ -24,6 +24,7 @@ import { EMAIL_SECRETS } from '../lib/secrets.js';
 import { requireMember, resolveActingMember } from '../lib/context.js';
 import { clubContactEmail, clubOf, clubRecord } from '../lib/clubs.js';
 import { getEmailProvider } from '../email/provider.js';
+import { clubEmail } from '../email/clubSender.js';
 import { visitorCourtesyEmail } from '../email/templates/visitorCourtesy.js';
 import { parseInput } from '../lib/parseInput.js';
 import { createNotification } from '../notifications/create.js';
@@ -159,7 +160,7 @@ export async function signUpWithVisitorHandler(
     // The sign-up has already committed; a mail failure must never turn it
     // into an error for the member (security review 2026-11-17, T1).
     try {
-      await getEmailProvider().send({ to: visitor.email, subject: content.subject, text: content.text, html: content.html });
+      await getEmailProvider().send(clubEmail(club, visitor.email, content));
     } catch {
       logger.warn('visitor_email_failed', { kind: 'courtesy' });
     }

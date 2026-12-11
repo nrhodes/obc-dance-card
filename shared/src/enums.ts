@@ -287,3 +287,12 @@ export type MemberInvitationStatus = (typeof MEMBER_INVITATION_STATUSES)[number]
 /** The states a club can be in. A suspended club is refused by every callable. */
 export const CLUB_STATUSES = ['active', 'suspended'] as const;
 export type ClubStatus = (typeof CLUB_STATUSES)[number];
+
+/**
+ * Whose mail a club's emails are (plan §21 B14.7). `official`: the club has
+ * approved the programme, and mail goes out under the club's own name.
+ * `grassroots`: members brought it in, so mail is plainly the programme's and
+ * says it is not an official club mailing.
+ */
+export const CLUB_KINDS = ['official', 'grassroots'] as const;
+export type ClubKind = (typeof CLUB_KINDS)[number];

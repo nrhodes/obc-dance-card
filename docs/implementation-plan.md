@@ -1982,6 +1982,18 @@ Relaxing alignment and adding a report address is optional and not done.
 *Built so far (2026-12-12):* the provider in step 1. Production still sends
 through SMTP until the switch.
 
+*Step 2, first part (2026-12-12):* `Club.kind` (`official` or `grassroots`;
+absent means grassroots), set by a platform admin in the club's Rename dialog.
+`email/clubSender.ts` signs every email sent for one club: invitations, "you're
+in", the closing note, and both visitor courtesy emails. The From name and the
+grassroots footer apply at once, on any provider. The addresses wait for two
+settings, so they can be switched on with Postmark and the forwarding rather
+than before: `EMAIL_SENDING_DOMAIN` (From becomes `{clubId}@` that domain) and
+`EMAIL_INBOUND_DOMAIN` (a grassroots Reply-To becomes `{clubId}-admin@` that
+domain). An official club's Reply-To is its `contactEmail` regardless. Not yet
+done: notification and digest emails, which are addressed to a person and
+carry no club; and broadcasts on the broadcast stream.
+
 #### B14.8 Staging
 
 Each stage ships on its own. The order puts the data model first with no visible

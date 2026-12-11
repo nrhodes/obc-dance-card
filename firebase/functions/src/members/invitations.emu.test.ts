@@ -49,6 +49,7 @@ async function wipe(collection: string): Promise<void> {
 
 interface OutboxEmail {
   to: string;
+  from?: string;
   subject: string;
   text: string;
 }
@@ -171,6 +172,9 @@ describe('inviteMember', () => {
     expect(sent[0]!.text).toContain(`site.example/c/${cp.clubId}`);
     expect(sent[0]!.text).not.toMatch(/https?:\/\//);
     expect(sent[0]!.text).toContain("Don't email me again");
+    // The club has not been marked official, so the mail is plainly the programme's (plan B14.7).
+    expect(sent[0]!.text).toContain('Not an official club mailing.');
+    expect(sent[0]!.from).toContain('Bridge Programme (');
 
     await expect(auth.getUserByEmail(email)).rejects.toBeTruthy();
   });

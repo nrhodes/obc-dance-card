@@ -9,7 +9,7 @@
  * admins, after which the club appears in their club switcher like any other.
  */
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import type { ClubSummary } from '@obc/shared';
+import { PRODUCT_NAME, type ClubKind, type ClubSummary } from '@obc/shared';
 import type { AppError } from '../firebase';
 import { createClub, listClubs, setClubAdmin, updateClub } from '../api';
 import { mapAdminActionError } from '../admin/adminErrors';
@@ -104,6 +104,7 @@ export function PlatformScreen() {
             <p className="muted">
               Id <code>{club.id}</code> · short name {club.shortName} · {activeMembers} active member
               {activeMembers === 1 ? '' : 's'}
+              {club.kind === 'official' ? ' · official' : ' · grassroots'}
               {club.contactEmail ? ` · contact ${club.contactEmail}` : ''}
               {club.address ? ` · ${club.address}` : ''}
               {club.hostnames?.length ? ` · at ${club.hostnames.join(', ')}` : ''}
@@ -291,6 +292,8 @@ function RenameClubDialog({ summary, busy, error, onClose, onRun }: DialogProps 
   const [shortName, setShortName] = useState(club.shortName);
   const [contactEmail, setContactEmail] = useState(club.contactEmail ?? '');
   const [address, setAddress] = useState(club.address ?? '');
+  const currentKind: ClubKind = club.kind ?? 'grassroots';
+  const [kind, setKind] = useState<ClubKind>(currentKind);
   const currentHosts = (club.hostnames ?? []).join(', ');
   const [hosts, setHosts] = useState(currentHosts);
   const [localError, setLocalError] = useState<string | null>(null);
@@ -324,6 +327,7 @@ function RenameClubDialog({ summary, busy, error, onClose, onRun }: DialogProps 
       ...(nextShort !== club.shortName ? { shortName: nextShort } : {}),
       ...(nextContact !== (club.contactEmail ?? '') ? { contactEmail: nextContact || null } : {}),
       ...(nextAddress !== (club.address ?? '') ? { address: nextAddress || null } : {}),
+      ...(kind !== currentKind ? { kind } : {}),
       ...(nextHosts.join(', ') !== [...(club.hostnames ?? [])].sort().join(', ')
         ? { hostnames: nextHosts.length > 0 ? nextHosts : null }
         : {}),
@@ -366,6 +370,22 @@ function RenameClubDialog({ summary, busy, error, onClose, onRun }: DialogProps 
           />
           <p className="muted" id="club-rename-contact-hint">
             Visitors are told to write here if they want their details removed.
+          </p>
+        </div>
+        <div className="field">
+          <label htmlFor="club-rename-kind">Emails are sent as</label>
+          <select
+            id="club-rename-kind"
+            aria-describedby="club-rename-kind-hint"
+            value={kind}
+            onChange={(e) => setKind(e.target.value as ClubKind)}
+          >
+            <option value="grassroots">{PRODUCT_NAME}, for the club’s members (grassroots)</option>
+            <option value="official">The club itself (official)</option>
+          </select>
+          <p className="muted" id="club-rename-kind-hint">
+            Choose official only when the club’s committee has approved {PRODUCT_NAME}. Until then its emails say they
+            are not an official club mailing, and replies do not go to the club.
           </p>
         </div>
         <div className="field">
