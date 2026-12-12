@@ -210,7 +210,43 @@ final class FormatTests: XCTestCase {
     }
 }
 
+final class ClubChoiceTests: XCTestCase {
+
+    func testTheRememberedClubWinsWhileThePersonStillBelongsToIt() {
+        XCTAssertEqual(ClubChoice.choose(clubIds: ["orewa", "testclub"], preferred: "testclub"), "testclub")
+        // Left that club since: the choice no longer counts.
+        XCTAssertEqual(ClubChoice.choose(clubIds: ["orewa"], preferred: "testclub"), "orewa")
+    }
+
+    func testWithNoChoiceTheDefaultClubIsPreferredThenTheFirst() {
+        XCTAssertEqual(ClubChoice.choose(clubIds: ["testclub", "orewa"], preferred: nil), "orewa")
+        XCTAssertEqual(ClubChoice.choose(clubIds: ["testclub", "another"], preferred: nil), "testclub")
+    }
+
+    func testWithNoClubsTheDefaultStandsIn() {
+        XCTAssertEqual(ClubChoice.choose(clubIds: [], preferred: "testclub"), Club.defaultClubId)
+    }
+
+    func testTheChoiceIsRememberedPerPerson() {
+        XCTAssertNotEqual(ClubChoice.storageKey(uid: "a"), ClubChoice.storageKey(uid: "b"))
+    }
+
+    func testClubPathsAddressTheClubTheyWereMadeFor() {
+        let cp = ClubPaths(clubId: "testclub")
+        XCTAssertEqual(cp.club, "clubs/testclub")
+        XCTAssertEqual(cp.member("u1"), "clubs/testclub/members/u1")
+        XCTAssertEqual(cp.stamping(["x": 1])["clubId"] as? String, "testclub")
+        XCTAssertEqual(Paths.user("u1"), "users/u1")
+    }
+}
+
 final class DeepLinkTests: XCTestCase {
+
+    func testAPayloadNamesItsClubOnlyWhenItCarriesOne() {
+        XCTAssertEqual(DeepLink.clubId(["clubId": "testclub", "inviteId": "i1"]), "testclub")
+        XCTAssertNil(DeepLink.clubId(["inviteId": "i1"]))
+        XCTAssertNil(DeepLink.clubId(["clubId": ""]))
+    }
 
     func testSessionPayloadResolvesToTheSessionPage() {
         XCTAssertEqual(

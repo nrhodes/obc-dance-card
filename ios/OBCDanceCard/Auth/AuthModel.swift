@@ -53,6 +53,19 @@ final class AuthModel: ObservableObject {
     private var user: User?
     private var memberDocState: MemberDocState = .pending
 
+    /// Which club the person is being shown. Set by the app before `start()`.
+    /// Their membership is read only once this has settled on a club, and
+    /// read again whenever it changes.
+    var clubs: ClubsModel? {
+        didSet {
+            clubs?.onCurrentClub = { [weak self] in
+                guard let self, let user = self.user else { return }
+                self.member = nil
+                self.startMemberListeners(uid: user.uid)
+            }
+        }
+    }
+
     /// Called when a sign-out happens, so the app can unregister this device
     /// for push (plan §14.2 "unregisterDevice on sign-out").
     var onSignOut: (() async -> Void)?
@@ -66,10 +79,12 @@ final class AuthModel: ObservableObject {
                 self.authReady = true
                 if user == nil {
                     self.stopMemberListeners()
+                    self.clubs?.stop()
+                    self.signedInUid = nil
                     self.member = nil
                     self.memberPrivate = nil
                     self.memberDocState = .pending
-                } else if self.listeningUid != user!.uid {
+                } else if self.signedInUid != user!.uid {
                     // A re-sign-in for the *same* member — the Profile's
                     // inline set-password re-auth (plan §8.2, audit M1)
                     // signs in again with a fresh custom token — must not
@@ -77,7 +92,18 @@ final class AuthModel: ObservableObject {
                     // and tears down the screen the member is standing on,
                     // which is exactly the "navigated away" the fix exists
                     // to avoid. The docs haven't changed; keep them.
-                    self.startMemberListeners(uid: user!.uid)
+                    self.signedInUid = user!.uid
+                    self.stopMemberListeners()
+                    self.member = nil
+                    self.memberPrivate = nil
+                    self.memberDocState = .pending
+                    if let clubs = self.clubs {
+                        // The member listeners start once the person's club
+                        // is known (`clubs.onCurrentClub`).
+                        clubs.start(uid: user!.uid)
+                    } else {
+                        self.startMemberListeners(uid: user!.uid)
+                    }
                 }
                 self.recomputeStatus()
             }
@@ -189,6 +215,10 @@ final class AuthModel: ObservableObject {
 
     /// The uid the member listeners are currently attached for.
     private var listeningUid: String?
+
+    /// The person this session belongs to, from sign-in until sign-out —
+    /// set before their club (and so their member doc) is known.
+    private var signedInUid: String?
 
     private func stopMemberListeners() {
         listeningUid = nil

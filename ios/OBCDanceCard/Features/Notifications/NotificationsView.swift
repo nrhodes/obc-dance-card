@@ -17,6 +17,7 @@ import SwiftUI
 struct NotificationsView: View {
     @EnvironmentObject private var notifications: NotificationsStore
     @EnvironmentObject private var router: Router
+    @EnvironmentObject private var clubs: ClubsModel
 
     var body: some View {
         List {
@@ -84,6 +85,11 @@ struct NotificationsView: View {
         // The in-app feed has somewhere sensible to already be, so — unlike a
         // tapped OS notification — a payload with no link does nothing.
         let link = DeepLink.resolve(notification.data)
+        // A notification opens its own club's page, not whichever club is in view.
+        if let clubId = DeepLink.clubId(notification.data), clubs.isMine(clubId), clubId != clubs.currentClubId {
+            router.popToRoots()
+            clubs.select(clubId)
+        }
         if case let .session(year, sessionId) = link {
             router.openSession(year: year, sessionId: sessionId, from: .inbox)
         } else if case .invites = link {

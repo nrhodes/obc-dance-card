@@ -60,7 +60,8 @@ final class PushManager: NSObject, ObservableObject {
     }
 
     /// Set by the app so a tapped notification can be routed once the UI is up.
-    var onDeepLink: ((DeepLink) -> Void)?
+    /// The second argument is the club the notification belongs to, when its payload names one.
+    var onDeepLink: ((DeepLink, ClubId?) -> Void)?
 
     /// Last token FCM issued for this device, if any.
     private var storedToken: String? {
@@ -241,8 +242,9 @@ extension PushManager: UNUserNotificationCenterDelegate {
             if let key = pair.key as? String { result[key] = pair.value }
         }
         let link = DeepLink.resolve(data)
+        let clubId = DeepLink.clubId(data)
         await MainActor.run { [weak self] in
-            self?.onDeepLink?(link)
+            self?.onDeepLink?(link, clubId)
         }
     }
 }

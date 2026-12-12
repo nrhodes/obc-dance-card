@@ -46,6 +46,7 @@ struct OBCDanceCardApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     @StateObject private var auth = AuthModel()
+    @StateObject private var clubs = ClubsModel()
     @StateObject private var router = Router()
     @StateObject private var push = PushManager()
     @StateObject private var appLock = AppLock()
@@ -65,6 +66,7 @@ struct OBCDanceCardApp: App {
         WindowGroup {
             RootView()
                 .environmentObject(auth)
+                .environmentObject(clubs)
                 .environmentObject(router)
                 .environmentObject(push)
                 .environmentObject(appLock)
@@ -89,6 +91,14 @@ struct OBCDanceCardApp: App {
                 .onChange(of: auth.memberId) { _, memberId in
                     bindMemberScopedStores(to: memberId)
                 }
+                .onChange(of: clubs.currentClubId) { _, _ in
+                    // Another club: nothing subscribed to the previous one
+                    // may survive. Everything stops, then starts again for
+                    // whoever is signed in (now, or when their membership of
+                    // the new club arrives).
+                    bindMemberScopedStores(to: nil)
+                    bindMemberScopedStores(to: auth.memberId)
+                }
                 .onChange(of: scenePhase) { _, phase in
                     switch phase {
                     case .background, .inactive:
@@ -104,9 +114,17 @@ struct OBCDanceCardApp: App {
 
     private func start() {
         auth.onSignOut = { await push.unregisterOnSignOut() }
+        auth.clubs = clubs
         auth.start()
         push.configure()
-        push.onDeepLink = { link in router.open(link) }
+        push.onDeepLink = { link, clubId in
+            // A notification opens its own club's page, not whichever club is in view.
+            if let clubId, clubs.isMine(clubId), clubId != clubs.currentClubId {
+                router.popToRoots()
+                clubs.select(clubId)
+            }
+            router.open(link)
+        }
         bindMemberScopedStores(to: auth.memberId)
     }
 
@@ -139,6 +157,7 @@ struct OBCDanceCardApp: App {
 /// dead end, and puts the app lock over the top of all of it.
 struct RootView: View {
     @EnvironmentObject private var auth: AuthModel
+    @EnvironmentObject private var clubs: ClubsModel
     @EnvironmentObject private var appLock: AppLock
 
     var body: some View {
@@ -150,7 +169,11 @@ struct RootView: View {
             case .signedOut:
                 SignInView()
             case .signedIn:
+                // Keyed by club: switching rebuilds everything below, so no
+                // state from one club (an open sheet, a screen's own
+                // listeners) survives into another.
                 MainTabView()
+                    .id(clubs.currentClubId)
             case .notActive:
                 NotActiveView()
             case .unavailable:

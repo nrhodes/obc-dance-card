@@ -17,6 +17,8 @@ struct ProfileView: View {
     @EnvironmentObject private var appLock: AppLock
     @EnvironmentObject private var push: PushManager
     @EnvironmentObject private var memberInvitations: MemberInvitationsStore
+    @EnvironmentObject private var clubs: ClubsModel
+    @EnvironmentObject private var router: Router
 
     var body: some View {
         Group {
@@ -26,6 +28,26 @@ struct ProfileView: View {
                         LabeledContent("Name", value: member.fullName)
                         LabeledContent("Grade", value: member.grade.rawValue)
                         LabeledContent("Email", value: memberPrivate.emailLower)
+                    }
+
+                    // Only for someone in more than one club; with one there is nothing to choose.
+                    if clubs.clubs.count > 1 {
+                        Section("Club") {
+                            Picker("Showing", selection: Binding(
+                                get: { clubs.currentClubId },
+                                set: { clubId in
+                                    router.popToRoots()
+                                    clubs.select(clubId)
+                                }
+                            )) {
+                                ForEach(clubs.clubs) { club in
+                                    Text(club.name).tag(club.id)
+                                }
+                            }
+                            Text("The app shows one club at a time. Your name, grade and phone number below are this club's.")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
                     }
 
                     ContactSection(initialPhone: member.phone)
