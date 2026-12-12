@@ -227,9 +227,10 @@ enum Api {
         status: BulkAvailabilityStatus,
         weekdays: [Weekday],
         fromDate: String?,
-        toDate: String?
+        toDate: String?,
+        club: ClubPaths = Club.current
     ) async throws -> SetBulkSoloStatusResult {
-        try await Callable.call("setBulkSoloStatus", club: Club.current, [
+        try await Callable.call("setBulkSoloStatus", club: club, [
             "status": status.rawValue,
             "filter": payload([
                 "weekdays": weekdays.map(\.rawValue),
@@ -291,6 +292,16 @@ enum Api {
             }
             try await batch.commit()
         }
+    }
+
+    // ---------------------------------------------------------- the person
+
+    /// "Clubs shown" on My card and Calendar (plan §21 B14.6). Person-level:
+    /// the HIDDEN set is saved on the account, so it is the same on every
+    /// device and a club joined later shows by default. The server keeps
+    /// only the caller's own clubs and refuses to hide them all.
+    static func setHiddenClubs(_ hiddenClubIds: [ClubId]) async throws {
+        try await Callable.call("setHiddenClubs", ["hiddenClubIds": hiddenClubIds])
     }
 
     // ------------------------------------------------- invitations to join

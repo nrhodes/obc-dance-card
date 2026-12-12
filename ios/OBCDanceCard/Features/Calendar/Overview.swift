@@ -141,7 +141,23 @@ enum Overview {
         /// Every distinct series name among that day's sessions, in session
         /// order — appended to the accessibility label; empty when none.
         var seriesNames: [String] = []
+        /// With several clubs in view (plan §21 B14.6): `sessions`, each
+        /// with the club it is at and what the person has arranged for it.
+        /// Empty on a one-club grid, where every session is the club in view's.
+        var clubSessions: [DaySession] = []
+        /// Booked at two clubs at overlapping times on this day.
+        var clash = false
         var id: String { date }
+    }
+
+    /// One session on a merged day cell.
+    struct DaySession: Hashable {
+        var clubId: ClubId
+        var session: Session
+        /// What the person has arranged for this session, in the words My
+        /// card uses ("with Pat Partner", "Looking for a partner", a team's
+        /// name) — nil when they have no arrangement (open, unavailable).
+        var arrangement: String?
     }
 
     // MARK: - Series fusion (plan §21 "Calendar series visibility")
@@ -324,9 +340,10 @@ enum Overview {
         sessions: [Session],
         entries: [Entry],
         series: [Series] = [],
-        today: String = NZDate.today()
+        today: String = NZDate.today(),
+        weekend: Bool? = nil
     ) -> [YearMonthOverview] {
-        let weekend = showsWeekend(sessions)
+        let weekend = weekend ?? showsWeekend(sessions)
         let blankWeek: MonthWeek = Array(repeating: nil, count: weekend ? 7 : 5)
         return (1...12).map { month in
             var weeks = buildMonthGrid(year: year, month: month, sessions: sessions, entries: entries, series: series, today: today, weekend: weekend).weeks
