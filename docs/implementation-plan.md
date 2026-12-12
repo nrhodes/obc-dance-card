@@ -2180,8 +2180,11 @@ header switcher alone, with every screen scoped to the chosen club.
   known. Someone in several clubs gets a switcher at the top of each tab and
   in Profile; on a switch every store re-subscribes and the tab view is
   rebuilt. A notification whose payload carries `clubId` opens in that club.
-  One club at a time throughout: the merged My card and Calendar, "Clubs
-  shown", and other clubs' invites in the Invites inbox are web-only.
+  The Invites inbox (built 2026-12-13) lists every club's invites as the web
+  does: `OtherClubsInvitesStore` reads the clubs not in view, each row names
+  its club for someone in several, and accept, decline and withdraw go to
+  the invite's own club. Still one club at a time, and web-only: the merged
+  My card and Calendar, and "Clubs shown".
 
 **Stage 5 — tidy-up.** Convert the review cohort into a demo club and delete
 `cohort`, its rules disjuncts and its per-callable checks (B14.2).

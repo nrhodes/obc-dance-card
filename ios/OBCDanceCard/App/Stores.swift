@@ -378,6 +378,108 @@ final class InvitesStore: ObservableObject {
     }
 }
 
+// MARK: - Invites at the person's other clubs
+
+/// An invite together with the club it belongs to. Ids are only unique
+/// within a club, so the pair is the identity.
+struct ClubInvite: Identifiable, Hashable {
+    var clubId: ClubId
+    var invite: Invite
+    var id: String { "\(clubId)/\(invite.id)" }
+}
+
+/// The same four queries as `InvitesStore`, for each club the person belongs
+/// to OTHER than the one in view (plan §21 B14.6). The Invites inbox lists
+/// every club's invites, since an invitation from a club someone rarely
+/// plays at is the one they would otherwise miss. `InvitesStore` stays the
+/// current club's alone, which is what a session page reads.
+@MainActor
+final class OtherClubsInvitesStore: ObservableObject {
+    @Published private(set) var incoming: [ClubInvite] = []
+    @Published private(set) var outgoing: [ClubInvite] = []
+    @Published private(set) var resolved: [ClubInvite] = []
+
+    private enum Part: String, CaseIterable { case incoming, outgoing, resolvedToMe, resolvedFromMe }
+
+    private static let resolvedStatuses = ["accepted", "declined", "expired", "cancelled"]
+    private static let resolvedLimit = 10
+
+    private var listeners: [ListenerRegistration] = []
+    private var parts: [ClubId: [Part: [Invite]]] = [:]
+    private var startedFor = ""
+
+    var pendingCount: Int { incoming.count }
+
+    func start(uid: String?, clubIds: [ClubId]) {
+        let key = uid.map { "\($0)|\(clubIds.joined(separator: ","))" } ?? ""
+        guard key != startedFor else { return }
+        stop()
+        startedFor = key
+        guard let uid else { return }
+
+        for clubId in clubIds {
+            let invites = FirebaseService.db.collection(ClubPaths(clubId: clubId).invites)
+            let pending = InviteStatus.pending.rawValue
+            listen(clubId, .incoming, invites
+                .whereField("toMemberId", isEqualTo: uid)
+                .whereField("status", isEqualTo: pending)
+                .order(by: "createdAt", descending: true))
+            listen(clubId, .outgoing, invites
+                .whereField("fromMemberId", isEqualTo: uid)
+                .whereField("status", isEqualTo: pending)
+                .order(by: "createdAt", descending: true))
+            listen(clubId, .resolvedToMe, invites
+                .whereField("toMemberId", isEqualTo: uid)
+                .whereField("status", in: Self.resolvedStatuses)
+                .order(by: "createdAt", descending: true)
+                .limit(to: Self.resolvedLimit))
+            listen(clubId, .resolvedFromMe, invites
+                .whereField("fromMemberId", isEqualTo: uid)
+                .whereField("status", in: Self.resolvedStatuses)
+                .order(by: "createdAt", descending: true)
+                .limit(to: Self.resolvedLimit))
+        }
+    }
+
+    func stop() {
+        listeners.forEach { $0.remove() }
+        listeners = []
+        parts = [:]
+        startedFor = ""
+        incoming = []
+        outgoing = []
+        resolved = []
+    }
+
+    private func listen(_ clubId: ClubId, _ part: Part, _ query: Query) {
+        let key = startedFor
+        listeners.append(query.addSnapshotListener { [weak self] snap, err in
+            Task { @MainActor in
+                guard let self, self.startedFor == key else { return }
+                if let err {
+                    // Another club's invites failing to load must not blank the inbox.
+                    logSubscriptionFailure("other_club_invites_\(part.rawValue)", err)
+                    return
+                }
+                self.parts[clubId, default: [:]][part] =
+                    snap?.documents.compactMap { try? $0.data(as: Invite.self) } ?? []
+                self.recompute()
+            }
+        })
+    }
+
+    private func recompute() {
+        func all(_ wanted: [Part]) -> [ClubInvite] {
+            parts.flatMap { clubId, byPart in
+                wanted.flatMap { byPart[$0] ?? [] }.map { ClubInvite(clubId: clubId, invite: $0) }
+            }
+        }
+        incoming = all([.incoming])
+        outgoing = all([.outgoing])
+        resolved = all([.resolvedToMe, .resolvedFromMe])
+    }
+}
+
 // MARK: - Notifications
 
 @MainActor

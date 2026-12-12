@@ -189,13 +189,17 @@ enum Api {
     }
 
     @discardableResult
-    static func respondToInvite(inviteId: String, accept: Bool) async throws -> RespondToInviteResult {
-        try await Callable.call("respondToInvite", club: Club.current, ["inviteId": inviteId, "accept": accept],
+    static func respondToInvite(
+        inviteId: String,
+        accept: Bool,
+        club: ClubPaths = Club.current
+    ) async throws -> RespondToInviteResult {
+        try await Callable.call("respondToInvite", club: club, ["inviteId": inviteId, "accept": accept],
                                 as: RespondToInviteResult.self)
     }
 
-    static func cancelInvite(inviteId: String) async throws {
-        try await Callable.call("cancelInvite", club: Club.current, ["inviteId": inviteId])
+    static func cancelInvite(inviteId: String, club: ClubPaths = Club.current) async throws {
+        try await Callable.call("cancelInvite", club: club, ["inviteId": inviteId])
     }
 
     // ------------------------------------------------------------- entries

@@ -20,6 +20,7 @@ enum InboxSegment: String, CaseIterable, Identifiable {
 struct InboxView: View {
     @EnvironmentObject private var router: Router
     @EnvironmentObject private var invites: InvitesStore
+    @EnvironmentObject private var otherInvites: OtherClubsInvitesStore
     @EnvironmentObject private var notifications: NotificationsStore
 
     var body: some View {
@@ -44,7 +45,8 @@ struct InboxView: View {
     private func label(for segment: InboxSegment) -> String {
         switch segment {
         case .invites:
-            return invites.pendingCount > 0 ? "Invites (\(invites.pendingCount))" : "Invites"
+            let pending = invites.pendingCount + otherInvites.pendingCount
+            return pending > 0 ? "Invites (\(pending))" : "Invites"
         case .alerts:
             return notifications.unreadCount > 0 ? "Alerts (\(notifications.unreadCount))" : "Alerts"
         }
