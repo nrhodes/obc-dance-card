@@ -199,6 +199,7 @@ enum MergedLogic {
 /// Nothing is read for a one-club person.
 @MainActor
 final class OtherClubsDataStore: ObservableObject {
+    @MainActor
     private final class Source {
         let programme: ProgrammeStore
         let entries: MyEntriesStore
