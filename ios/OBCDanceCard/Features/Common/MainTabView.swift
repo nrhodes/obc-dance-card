@@ -12,6 +12,7 @@ import SwiftUI
 struct MainTabView: View {
     @EnvironmentObject private var router: Router
     @EnvironmentObject private var invites: InvitesStore
+    @EnvironmentObject private var otherInvites: OtherClubsInvitesStore
     @EnvironmentObject private var notifications: NotificationsStore
     @EnvironmentObject private var auth: AuthModel
     @EnvironmentObject private var push: PushManager
@@ -71,7 +72,7 @@ struct MainTabView: View {
                     .navigationDestination(for: Route.self) { destination($0) }
             }
             .tabItem { Label("Inbox", systemImage: "tray") }
-            .badge(invites.pendingCount + notifications.unreadCount)
+            .badge(invites.pendingCount + otherInvites.pendingCount + notifications.unreadCount)
             .tag(Tab.inbox)
 
             NavigationStack(path: $router.profilePath) {

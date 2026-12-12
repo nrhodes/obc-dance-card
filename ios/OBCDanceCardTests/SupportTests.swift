@@ -227,6 +227,16 @@ final class ClubChoiceTests: XCTestCase {
         XCTAssertEqual(ClubChoice.choose(clubIds: [], preferred: "testclub"), Club.defaultClubId)
     }
 
+    /// Invite ids are only unique within a club, so a merged inbox keys rows by both.
+    func testAnInviteIsIdentifiedByItsClubAsWellAsItsId() throws {
+        let json = #"{ "id": "i1", "scope": "session", "year": 2027, "sessionIds": ["s1"], "fromMemberId": "a", "toMemberId": "b", "status": "pending", "expiresAt": "2027-01-08T00:00:00.000Z" }"#
+        let invite = try JSONDecoder().decode(Invite.self, from: Data(json.utf8))
+        let here = ClubInvite(clubId: "orewa", invite: invite)
+        let there = ClubInvite(clubId: "testclub", invite: invite)
+        XCTAssertNotEqual(here.id, there.id)
+        XCTAssertEqual(there.id, "testclub/i1")
+    }
+
     func testTheChoiceIsRememberedPerPerson() {
         XCTAssertNotEqual(ClubChoice.storageKey(uid: "a"), ClubChoice.storageKey(uid: "b"))
     }
