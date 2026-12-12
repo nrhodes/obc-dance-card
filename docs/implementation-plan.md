@@ -1248,7 +1248,7 @@ the real schedule, not a synthetic one.
 > the cohort rows added to `members.rules.test.ts`/`entries.rules.test.ts`/
 > `teams.rules.test.ts`, and `web/e2e/review-cohort.spec.ts`.
 
-### B10. Calendar: series visibility (Month/Year views) (captured + implemented 2026-09-08, redesigned twice — pending Neil's sign-off on real 2026 data, branch `series-fusion`)
+### B10. Calendar: series visibility (Month/Year views) (captured + implemented 2026-09-08, redesigned twice; the third design is on `main` since 2026-09-09 and iOS followed in #69)
 
 **Intent.** In Month/Year, see which sessions belong to the same series at a glance —
 "perhaps shading, like alternating light/dark rows in Excel" (Neil) — without touching
@@ -2676,7 +2676,11 @@ build. No club has the setting on.*
 
 6. A person already at another club: the invitation in their Invites inbox, on
    web and iOS.
-7. iOS: the inviter's dialog and list.
+7. iOS: the inviter's dialog and list. *(Built 2026-12-12: "Invite a member"
+   and "People you've invited" under Profile, since iOS has no Members page,
+   and "Invite them to join" in the partner search, with "Book them as my
+   partner". iOS also confirms sessions booked before joining and lists
+   invited people in the partner search, as the web does.)*
 
 ##### Settled with Neil, 2026-12-11
 

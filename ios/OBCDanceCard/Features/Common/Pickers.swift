@@ -149,6 +149,10 @@ struct MemberPickerList: View {
     /// after the members when `onSelectInvited` is given.
     var invited: [Visitor] = []
     var onSelectInvited: ((Visitor) -> Void)?
+    /// Given where the club lets members invite people to join (plan §21
+    /// B15.1): a search that finds nobody offers "Invite them to join",
+    /// handing over what was typed.
+    var onInviteNew: ((String) -> Void)?
     let onSelect: (Member) -> Void
 
     @State private var query = ""
@@ -175,6 +179,9 @@ struct MemberPickerList: View {
         Section {
             if options.isEmpty && invitedOptions.isEmpty {
                 Text("No members found.").foregroundStyle(.secondary)
+                if let onInviteNew, !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    Button("Can't find them? Invite them to join") { onInviteNew(query) }
+                }
             }
             ForEach(options) { member in
                 Button {
@@ -225,12 +232,26 @@ struct InvitePartnerSheet: View {
     let invited: [Visitor]
     /// `visitorId`; returns a display-safe error, or nil.
     let onBookInvited: ((String) async -> String?)?
+    /// Non-nil where the club lets members invite people to join: a search
+    /// that finds nobody then offers it, with this session to book.
+    let inviteNewMember: InviteNewMember?
     /// `(toMemberId, message, scope)`; returns a display-safe error, or nil.
     let onSubmit: (String, String?, InviteScope) async -> String?
 
     @Environment(\.dismiss) private var dismiss
     @State private var selected: Member?
     @State private var selectedInvited: Visitor?
+    @State private var invitingNew: TypedName?
+
+    struct InviteNewMember {
+        var session: InviteMemberSheet.SessionRef?
+        var clubName: String?
+    }
+
+    private struct TypedName: Identifiable {
+        var name: String
+        var id: String { name }
+    }
     @State private var message = ""
     @State private var wholeSeries = false
     @State private var busy = false
@@ -244,6 +265,7 @@ struct InvitePartnerSheet: View {
         initialMember: Member? = nil,
         invited: [Visitor] = [],
         onBookInvited: ((String) async -> String?)? = nil,
+        inviteNewMember: InviteNewMember? = nil,
         onSubmit: @escaping (String, String?, InviteScope) async -> String?
     ) {
         self.members = members
@@ -253,6 +275,7 @@ struct InvitePartnerSheet: View {
         self.initialMember = initialMember
         self.invited = invited
         self.onBookInvited = onBookInvited
+        self.inviteNewMember = inviteNewMember
         self.onSubmit = onSubmit
         _selected = State(initialValue: initialMember)
     }
@@ -304,7 +327,8 @@ struct InvitePartnerSheet: View {
                         selfId: selfId,
                         excludeMemberIds: excludeMemberIds,
                         invited: invited,
-                        onSelectInvited: onBookInvited == nil ? nil : { selectedInvited = $0 }
+                        onSelectInvited: onBookInvited == nil ? nil : { selectedInvited = $0 },
+                        onInviteNew: inviteNewMember == nil ? nil : { invitingNew = TypedName(name: $0) }
                     ) { selected = $0 }
                 }
             }
@@ -314,6 +338,15 @@ struct InvitePartnerSheet: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }.disabled(busy)
                 }
+            }
+            .sheet(item: $invitingNew) { typed in
+                InviteMemberSheet(
+                    session: inviteNewMember?.session,
+                    initialName: typed.name,
+                    clubName: inviteNewMember?.clubName,
+                    // Invited (and perhaps booked): nothing left to pick here.
+                    onDone: { dismiss() }
+                )
             }
         }
     }

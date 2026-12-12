@@ -16,6 +16,7 @@ struct ProfileView: View {
     @EnvironmentObject private var auth: AuthModel
     @EnvironmentObject private var appLock: AppLock
     @EnvironmentObject private var push: PushManager
+    @EnvironmentObject private var memberInvitations: MemberInvitationsStore
 
     var body: some View {
         Group {
@@ -36,6 +37,19 @@ struct ProfileView: View {
                         Text("People who aren't members that you play with or sponsor.")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
+                    }
+
+                    // Shown where the club lets members invite people, and for
+                    // as long as the member has invitations to look at.
+                    if memberInvitations.invitesOn || !memberInvitations.invitations.isEmpty {
+                        Section("Invite a member") {
+                            NavigationLink(value: Route.memberInvitations) {
+                                Text(memberInvitations.invitesOn ? "Invite a member" : "People you've invited")
+                            }
+                            Text("Ask someone from the club to join you here, and see how your invitations stand.")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
                     }
 
                     CalendarFeedSection()

@@ -57,6 +57,7 @@ struct OBCDanceCardApp: App {
     @StateObject private var teams = TeamsStore()
     @StateObject private var visitors = VisitorsStore()
     @StateObject private var myEntries = MyEntriesStore()
+    @StateObject private var memberInvitations = MemberInvitationsStore()
 
     @Environment(\.scenePhase) private var scenePhase
 
@@ -74,6 +75,7 @@ struct OBCDanceCardApp: App {
                 .environmentObject(teams)
                 .environmentObject(visitors)
                 .environmentObject(myEntries)
+                .environmentObject(memberInvitations)
                 .task { start() }
                 .onChange(of: auth.member?.cohort) { _, _ in
                     // The cohort-scoped stores (plan §8.1) can only subscribe
@@ -128,6 +130,8 @@ struct OBCDanceCardApp: App {
         notifications.start(uid: memberId)
         visitors.start(uid: memberId)
         myEntries.start(uid: memberId)
+        // Not offered to the App Store review cohort (the server refuses it too).
+        memberInvitations.start(uid: auth.member?.cohort == .club ? memberId : nil)
     }
 }
 

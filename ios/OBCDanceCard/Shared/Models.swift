@@ -618,6 +618,41 @@ struct Invite: Codable, Identifiable, Hashable {
     }
 }
 
+// MARK: - clubs/{clubId}/memberInvitations/{id} (plan §21 B15.1)
+
+/// An invitation to join the club, as the member who sent it may read it:
+/// what they typed and how it stands, never what the invited person went on
+/// to tell the club.
+struct MemberInvitation: Codable, Identifiable, Hashable {
+    var id: String
+    var emailLower: String
+    var firstName: String
+    var lastName: String
+    var inviterMemberIds: [String]
+    var status: MemberInvitationStatus
+    var acceptedAt: String?
+    var approvedAt: String?
+    /// An open invitation past this has run out, even before the nightly job says so.
+    var expiresAt: String
+    var closedAt: String?
+    var createdAt: String?
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        emailLower = try c.decodeIfPresent(String.self, forKey: .emailLower) ?? ""
+        firstName = try c.decodeIfPresent(String.self, forKey: .firstName) ?? ""
+        lastName = try c.decodeIfPresent(String.self, forKey: .lastName) ?? ""
+        inviterMemberIds = try c.decodeIfPresent([String].self, forKey: .inviterMemberIds) ?? []
+        status = try c.decodeIfPresent(MemberInvitationStatus.self, forKey: .status) ?? .unrecognised
+        acceptedAt = try c.decodeIfPresent(String.self, forKey: .acceptedAt)
+        approvedAt = try c.decodeIfPresent(String.self, forKey: .approvedAt)
+        expiresAt = try c.decodeIfPresent(String.self, forKey: .expiresAt) ?? ""
+        closedAt = try c.decodeIfPresent(String.self, forKey: .closedAt)
+        createdAt = try c.decodeIfPresent(String.self, forKey: .createdAt)
+    }
+}
+
 // MARK: - notifications/{notificationId} (plan §5.8)
 
 struct AppNotification: Codable, Identifiable, Hashable {

@@ -70,6 +70,7 @@ struct SessionView: View {
     @EnvironmentObject private var programme: ProgrammeStore
     @EnvironmentObject private var directory: MembersDirectoryStore
     @EnvironmentObject private var visitorsStore: VisitorsStore
+    @EnvironmentObject private var memberInvitations: MemberInvitationsStore
     @EnvironmentObject private var teamsStore: TeamsStore
     @StateObject private var model = SessionEntriesModel()
 
@@ -460,7 +461,15 @@ struct SessionView: View {
                             visitorId: visitorId
                         )
                     }
-                }
+                },
+                inviteNewMember: memberInvitations.invitesOn
+                    ? InvitePartnerSheet.InviteNewMember(
+                        session: session.map {
+                            InviteMemberSheet.SessionRef(year: year, sessionId: sessionId, label: Fmt.date($0.date))
+                        },
+                        clubName: memberInvitations.clubName
+                    )
+                    : nil
             ) { toMemberId, message, scope in
                 await run("Invite sent.") {
                     try await Api.sendInvite(
