@@ -448,7 +448,19 @@ struct SessionView: View {
                 selfId: selfId,
                 excludeMemberIds: confirmedMemberIds,
                 seriesSessionCount: seriesDoc?.sessionIds.count,
-                initialMember: initialMemberId.flatMap { directory.byId[$0] }
+                initialMember: initialMemberId.flatMap { directory.byId[$0] },
+                invited: visitorsStore.visitors.filter { $0.invitedToJoin == true && $0.promotedToMemberId == nil },
+                onBookInvited: { visitorId in
+                    await run("Booked. They will be asked to confirm once they join.") {
+                        try await Api.signUpWithVisitor(
+                            scope: .session,
+                            year: year,
+                            sessionId: sessionId,
+                            seriesId: nil,
+                            visitorId: visitorId
+                        )
+                    }
+                }
             ) { toMemberId, message, scope in
                 await run("Invite sent.") {
                     try await Api.sendInvite(

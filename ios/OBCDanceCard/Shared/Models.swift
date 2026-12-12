@@ -263,6 +263,9 @@ struct Visitor: Codable, Identifiable, Hashable {
     var lastUsedAt: String?
     /// Set by `importMembers` when a new member's email matched this visitor (§12.5).
     var promotedToMemberId: String?
+    /// Set by `inviteMember`: someone this member has invited to join the
+    /// club. Listed with the members in the partner search (plan §21 B15.1).
+    var invitedToJoin: Bool?
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -275,6 +278,7 @@ struct Visitor: Codable, Identifiable, Hashable {
         courtesyEmails = try c.decodeIfPresent(Bool.self, forKey: .courtesyEmails) ?? false
         lastUsedAt = try c.decodeIfPresent(String.self, forKey: .lastUsedAt)
         promotedToMemberId = try c.decodeIfPresent(String.self, forKey: .promotedToMemberId)
+        invitedToJoin = try c.decodeIfPresent(Bool.self, forKey: .invitedToJoin)
     }
 
     init(id: String, displayName: String, createdByMemberId: String = "", courtesyEmails: Bool = false) {
@@ -585,6 +589,9 @@ struct Invite: Codable, Identifiable, Hashable {
     /// ISO instant; 7 days out or the first session's date, whichever is earlier.
     var expiresAt: String
     var message: String?
+    /// Set when this asks a new member to confirm a session the sender had
+    /// booked with them, as a visitor, before they joined (plan §21 B15.1).
+    var replacesVisitorId: String?
     var createdAt: String?
     var updatedAt: String?
 
@@ -605,6 +612,7 @@ struct Invite: Codable, Identifiable, Hashable {
         respondedAt = try c.decodeIfPresent(String.self, forKey: .respondedAt)
         expiresAt = try c.decodeIfPresent(String.self, forKey: .expiresAt) ?? ""
         message = try c.decodeIfPresent(String.self, forKey: .message)
+        replacesVisitorId = try c.decodeIfPresent(String.self, forKey: .replacesVisitorId)
         createdAt = try c.decodeIfPresent(String.self, forKey: .createdAt)
         updatedAt = try c.decodeIfPresent(String.self, forKey: .updatedAt)
     }

@@ -258,6 +258,17 @@ final class ModelDecodingTests: XCTestCase {
         XCTAssertEqual(invite.teamId, "t1")
     }
 
+    /// A session booked with someone before they joined, put to them to confirm (plan §21 B15.1).
+    func testInviteDecodesTheVisitorBookingItReplaces() throws {
+        let invite = try decode(Invite.self, """
+        { "id": "i2", "scope": "session", "year": 2027, "sessionIds": ["s1"],
+          "fromMemberId": "member-a", "toMemberId": "member-b", "status": "pending",
+          "expiresAt": "2027-01-08T00:00:00.000Z", "replacesVisitorId": "v1",
+          "expiryStartsAtSignIn": true }
+        """)
+        XCTAssertEqual(invite.replacesVisitorId, "v1")
+    }
+
     /// An invite created before `kind` existed is implicitly a join invite —
     /// absent, not `"join"` (plan §5.7).
     func testInviteKindIsAbsentOnANonTeamInvite() throws {
@@ -342,5 +353,17 @@ final class ModelDecodingTests: XCTestCase {
         XCTAssertEqual(visitor.displayName, "Bob Visitor")
         XCTAssertTrue(visitor.courtesyEmails)
         XCTAssertEqual(visitor.promotedToMemberId, "member-z")
+    }
+
+    func testVisitorDecodesTheInvitedToJoinMarker() throws {
+        let invited = try decode(Visitor.self, """
+        { "id": "v2", "displayName": "Joe Bloggs", "createdByMemberId": "member-a",
+          "courtesyEmails": false, "invitedToJoin": true }
+        """)
+        XCTAssertEqual(invited.invitedToJoin, true)
+        let plain = try decode(Visitor.self, """
+        { "id": "v3", "displayName": "Bob Visitor", "createdByMemberId": "member-a" }
+        """)
+        XCTAssertNil(plain.invitedToJoin)
     }
 }

@@ -145,9 +145,21 @@ struct MemberPickerList: View {
     let members: [Member]
     let selfId: String
     let excludeMemberIds: Set<String>
+    /// People the member has invited to join who have not joined yet; listed
+    /// after the members when `onSelectInvited` is given.
+    var invited: [Visitor] = []
+    var onSelectInvited: ((Visitor) -> Void)?
     let onSelect: (Member) -> Void
 
     @State private var query = ""
+
+    private var invitedOptions: [Visitor] {
+        guard onSelectInvited != nil else { return [] }
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return invited
+            .filter { q.isEmpty || $0.displayName.lowercased().contains(q) }
+            .sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
+    }
 
     private var options: [Member] {
         MemberPicker.filter(members, selfId: selfId, excludeMemberIds: excludeMemberIds, query: query)
@@ -161,7 +173,7 @@ struct MemberPickerList: View {
                 .accessibilityLabel("Search members")
         }
         Section {
-            if options.isEmpty {
+            if options.isEmpty && invitedOptions.isEmpty {
                 Text("No members found.").foregroundStyle(.secondary)
             }
             ForEach(options) { member in
@@ -172,6 +184,21 @@ struct MemberPickerList: View {
                         Text(member.fullName)
                         Spacer()
                         Text(member.grade.rawValue)
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+            ForEach(invitedOptions) { visitor in
+                Button {
+                    onSelectInvited?(visitor)
+                } label: {
+                    HStack {
+                        Text(visitor.displayName)
+                        Spacer()
+                        Text("invited, not joined yet")
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(.secondary)
                     }
@@ -192,11 +219,18 @@ struct InvitePartnerSheet: View {
     /// Number of sessions in this session's series, when it belongs to one.
     let seriesSessionCount: Int?
     let initialMember: Member?
+    /// People the member has invited to join (their `invitedToJoin`
+    /// visitors). Picking one books the session straight away, since someone
+    /// who is not a member cannot answer an invite.
+    let invited: [Visitor]
+    /// `visitorId`; returns a display-safe error, or nil.
+    let onBookInvited: ((String) async -> String?)?
     /// `(toMemberId, message, scope)`; returns a display-safe error, or nil.
     let onSubmit: (String, String?, InviteScope) async -> String?
 
     @Environment(\.dismiss) private var dismiss
     @State private var selected: Member?
+    @State private var selectedInvited: Visitor?
     @State private var message = ""
     @State private var wholeSeries = false
     @State private var busy = false
@@ -208,6 +242,8 @@ struct InvitePartnerSheet: View {
         excludeMemberIds: Set<String>,
         seriesSessionCount: Int?,
         initialMember: Member? = nil,
+        invited: [Visitor] = [],
+        onBookInvited: ((String) async -> String?)? = nil,
         onSubmit: @escaping (String, String?, InviteScope) async -> String?
     ) {
         self.members = members
@@ -215,6 +251,8 @@ struct InvitePartnerSheet: View {
         self.excludeMemberIds = excludeMemberIds
         self.seriesSessionCount = seriesSessionCount
         self.initialMember = initialMember
+        self.invited = invited
+        self.onBookInvited = onBookInvited
         self.onSubmit = onSubmit
         _selected = State(initialValue: initialMember)
     }
@@ -225,7 +263,20 @@ struct InvitePartnerSheet: View {
                 if let errorMessage {
                     Section { Text(errorMessage).foregroundStyle(.red) }
                 }
-                if let selected {
+                if let selectedInvited {
+                    Section {
+                        Text("\(selectedInvited.displayName) hasn't joined yet, so this is booked straight away. "
+                             + "Once they join, they'll be asked to confirm it.")
+                    }
+                    Section {
+                        Button(busy ? "Booking…" : "Book") {
+                            Task { await book(selectedInvited) }
+                        }
+                        .disabled(busy)
+                        Button("Choose someone else") { self.selectedInvited = nil }
+                            .disabled(busy)
+                    }
+                } else if let selected {
                     Section("Message (optional)") {
                         TextField("Message", text: $message, axis: .vertical)
                             .lineLimit(3...5)
@@ -251,11 +302,13 @@ struct InvitePartnerSheet: View {
                     MemberPickerList(
                         members: members,
                         selfId: selfId,
-                        excludeMemberIds: excludeMemberIds
+                        excludeMemberIds: excludeMemberIds,
+                        invited: invited,
+                        onSelectInvited: onBookInvited == nil ? nil : { selectedInvited = $0 }
                     ) { selected = $0 }
                 }
             }
-            .navigationTitle(selected.map { "Invite \($0.fullName)" } ?? "Invite a partner")
+            .navigationTitle(navigationTitle)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -263,6 +316,20 @@ struct InvitePartnerSheet: View {
                 }
             }
         }
+    }
+
+    private var navigationTitle: String {
+        if let selectedInvited { return "Book with \(selectedInvited.displayName)" }
+        if let selected { return "Invite \(selected.fullName)" }
+        return "Invite a partner"
+    }
+
+    private func book(_ visitor: Visitor) async {
+        guard let onBookInvited else { return }
+        busy = true
+        errorMessage = await onBookInvited(visitor.id)
+        busy = false
+        if errorMessage == nil { dismiss() }
     }
 
     private func submit(_ member: Member) async {
