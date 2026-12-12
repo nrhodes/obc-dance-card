@@ -2188,8 +2188,13 @@ header switcher alone, with every screen scoped to the chosen club.
   view with the ordinary single-club stores fixed to that club, `MergedLogic`
   is the port of `web/src/lib/merged.ts` (clashes, groups, past rows),
   "Clubs shown" is on the card and saved with `setHiddenClubs`, and a row at
-  another club makes that club current before opening its session. Still
-  one club at a time, and web-only: the merged Calendar.
+  another club makes that club current before opening its session. The
+  Calendar (built 2026-12-13) merges the same way in all three views: the
+  club's short name beside each session in the list and each line of the
+  month's series key, "Clash" in the list, "!" and a dashed outline on a
+  clashing day cell, the clash dates in a warning, and a Club picker in
+  "Set availability" when several clubs are in view. That completes B14.6
+  on iOS; only the `/c/{clubId}/…` addresses have no iOS counterpart.
 
 **Stage 5 — tidy-up.** Convert the review cohort into a demo club and delete
 `cohort`, its rules disjuncts and its per-callable checks (B14.2).

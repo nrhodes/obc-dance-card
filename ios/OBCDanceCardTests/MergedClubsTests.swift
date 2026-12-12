@@ -98,6 +98,72 @@ final class MergedClubsTests: XCTestCase {
         XCTAssertEqual(later.sessions, a.sessions)
     }
 
+    // MARK: Calendar
+
+    func testBookedAnywhereMakesTheDayBookedOtherwiseTheMostActionableWins() {
+        XCTAssertEqual(MergedLogic.combineDayStatus([.open, .booked]), .booked)
+        XCTAssertEqual(MergedLogic.combineDayStatus([.unavailable, .open]), .open)
+        XCTAssertEqual(MergedLogic.combineDayStatus([.open, .seeking]), .seeking)
+        XCTAssertEqual(MergedLogic.combineDayStatus([.partly, .booked]), .booked)
+        XCTAssertEqual(MergedLogic.combineDayStatus([]), .none)
+    }
+
+    func testTheListShowsEachClubsSessionsOnTheDayInClubOrder() {
+        let a = slice("orewa", entries: [Fx.entry(partner: partner)])
+        let b = slice("testclub", entries: [])
+        let agenda = MergedLogic.mergeAgenda([a, b], from: "2027-01-11", days: 7, clashes: Clashes())
+        XCTAssertEqual(agenda.map(\.date), ["2027-01-11"])
+        XCTAssertEqual(agenda[0].sessions.map(\.clubId), ["orewa", "testclub"])
+        XCTAssertEqual(agenda[0].sessions.map(\.item.status), [.booked, .open])
+        // Same session id at two clubs: still two rows.
+        XCTAssertEqual(Set(agenda[0].sessions.map(\.id)).count, 2)
+    }
+
+    func testAMonthCellCombinesTheClubsAndFlagsAClash() throws {
+        let a = slice("orewa", entries: [Fx.entry(id: "e1", partner: partner)])
+        let b = slice("testclub", entries: [Fx.entry(id: "e2", partner: partner)])
+        let clashes = MergedLogic.findClashes([a, b])
+        let grid = MergedLogic.mergeMonthGrid([a, b], year: 2027, month: 1, today: "2027-01-01", clashes: clashes)
+
+        let cell = try XCTUnwrap(grid.weeks.flatMap { $0 }.compactMap { $0 }.first { $0.date == "2027-01-11" })
+        XCTAssertEqual(cell.status, .booked)
+        XCTAssertTrue(cell.clash)
+        XCTAssertEqual(cell.clubSessions.map(\.clubId), ["orewa", "testclub"])
+        XCTAssertEqual(cell.sessions.count, 2)
+        // Each club's series has its own line in the key.
+        XCTAssertEqual(grid.seriesKey.map(\.clubId), ["orewa", "testclub"])
+        XCTAssertEqual(Set(grid.seriesKey.map(\.id)).count, 2)
+
+        let other = try XCTUnwrap(grid.weeks.flatMap { $0 }.compactMap { $0 }.first { $0.date == "2027-01-12" })
+        XCTAssertFalse(other.clash)
+        XCTAssertEqual(other.status, .none)
+    }
+
+    func testTheYearViewHasTwelveMonthsOfTheSameShapeAsOneClubs() {
+        let a = slice("orewa", entries: [])
+        let b = slice("testclub", entries: [])
+        let merged = MergedLogic.mergeYearOverview([a, b], year: 2027, today: "2027-01-01", clashes: Clashes())
+        let single = Overview.buildYearOverview(year: 2027, sessions: a.sessions, entries: [], today: "2027-01-01")
+        XCTAssertEqual(merged.count, 12)
+        XCTAssertEqual(merged.map { $0.weeks.map(\.count) }, single.map { $0.weeks.map(\.count) })
+    }
+
+    func testADaysArrangementsNameTheClubOnlyWhenSeveralAreInView() throws {
+        let a = slice("orewa", entries: [Fx.entry(partner: partner)])
+        let b = slice("testclub", entries: [Fx.entry(status: .lookingForPartner)])
+        let grid = MergedLogic.mergeMonthGrid([a, b], year: 2027, month: 1, today: "2027-01-01", clashes: Clashes())
+        let cell = try XCTUnwrap(grid.weeks.flatMap { $0 }.compactMap { $0 }.first { $0.date == "2027-01-11" })
+
+        XCTAssertEqual(
+            MergedLogic.describeDayArrangements(cell) { $0 == "orewa" ? "Orewa" : "Test" },
+            "Orewa: with Pat Partner; Test: Looking for a partner"
+        )
+        XCTAssertEqual(
+            MergedLogic.describeDayArrangements(cell, clubShortName: nil),
+            "with Pat Partner; Looking for a partner"
+        )
+    }
+
     // MARK: Clubs shown
 
     func testHiddenClubsAreLeftOutButNeverAllOfThem() {

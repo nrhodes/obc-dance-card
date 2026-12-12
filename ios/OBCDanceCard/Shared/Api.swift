@@ -227,9 +227,10 @@ enum Api {
         status: BulkAvailabilityStatus,
         weekdays: [Weekday],
         fromDate: String?,
-        toDate: String?
+        toDate: String?,
+        club: ClubPaths = Club.current
     ) async throws -> SetBulkSoloStatusResult {
-        try await Callable.call("setBulkSoloStatus", club: Club.current, [
+        try await Callable.call("setBulkSoloStatus", club: club, [
             "status": status.rawValue,
             "filter": payload([
                 "weekdays": weekdays.map(\.rawValue),

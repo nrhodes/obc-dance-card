@@ -68,6 +68,33 @@ struct MergedWeekdayGroup: Identifiable, Hashable {
     var id: String { weekday.rawValue }
 }
 
+struct MergedAgendaSession: Identifiable, Hashable {
+    var item: Overview.AgendaSessionEntry
+    var clubId: ClubId
+    var clash: Bool
+
+    var id: String { "\(clubId)/\(item.session.id)" }
+}
+
+struct MergedAgendaDay: Identifiable, Hashable {
+    var date: String
+    var sessions: [MergedAgendaSession]
+
+    var id: String { date }
+}
+
+struct MergedSeriesKeyEntry: Identifiable, Hashable {
+    var entry: Overview.MonthSeriesKeyEntry
+    var clubId: ClubId
+
+    var id: String { "\(clubId)/\(entry.id)" }
+}
+
+struct MergedMonthGrid {
+    var weeks: [Overview.MonthWeek]
+    var seriesKey: [MergedSeriesKeyEntry]
+}
+
 enum MergedLogic {
     /// Every session is taken to last this long (the calendar feed assumes the same).
     static let sessionMinutes = 180
@@ -174,6 +201,148 @@ enum MergedLogic {
             result.append(MergedWeekdayGroup(weekday: wd, label: label ?? wd.rawValue.capitalized, groups: groups))
         }
         return result
+    }
+
+    // MARK: Calendar
+
+    /// The List view: each day's bookable sessions across the clubs, in club order.
+    static func mergeAgenda(_ slices: [ClubSlice], from fromDate: String, days: Int, clashes: Clashes) -> [MergedAgendaDay] {
+        var byDate: [String: [MergedAgendaSession]] = [:]
+        for slice in slices {
+            for day in Overview.buildAgenda(from: fromDate, days: days, sessions: slice.sessions, entries: slice.entries) {
+                for item in day.sessions {
+                    byDate[day.date, default: []].append(MergedAgendaSession(
+                        item: item,
+                        clubId: slice.clubId,
+                        clash: clashes.sessions.contains(sessionKey(slice.clubId, item.session.id))
+                    ))
+                }
+            }
+        }
+        return byDate.keys.sorted().map { MergedAgendaDay(date: $0, sessions: byDate[$0] ?? []) }
+    }
+
+    private static func rank(_ status: DayStatus) -> Int {
+        switch status {
+        case .booked: return 5
+        case .partly: return 4
+        case .seeking: return 3
+        case .open: return 2
+        case .unavailable: return 1
+        case .none: return 0
+        }
+    }
+
+    /// One day across clubs. A person can only be in one place, so being
+    /// booked anywhere makes the day booked; otherwise the most "actionable"
+    /// status among the clubs wins. (`partly` — booked for some of one
+    /// club's sessions that day — only survives when no club has the day
+    /// fully booked.)
+    static func combineDayStatus(_ statuses: [DayStatus]) -> DayStatus {
+        statuses.reduce(DayStatus.none) { rank($1) > rank($0) ? $1 : $0 }
+    }
+
+    /// The person's arrangement for one session at one club, if they have one worth naming.
+    private static func arrangement(_ slice: ClubSlice, _ session: Session) -> String? {
+        guard let entry = slice.entries.first(where: { $0.sessionId == session.id && $0.status != .cancelled }) else {
+            return nil
+        }
+        let seeking = entry.status == .lookingForPartner || entry.status == .available
+        guard Overview.isBookedEntry(entry) || seeking else { return nil }
+        return CardLogic.describeStatus(entry, teams: slice.teams)
+    }
+
+    private static func mergeCells(_ cells: [(slice: ClubSlice, cell: Overview.MonthDayCell)], clashes: Clashes) -> Overview.MonthDayCell {
+        var merged = cells[0].cell
+        let clubSessions = cells.flatMap { pair in
+            pair.cell.sessions.map {
+                Overview.DaySession(clubId: pair.slice.clubId, session: $0, arrangement: arrangement(pair.slice, $0))
+            }
+        }
+        merged.status = combineDayStatus(cells.map { $0.cell.status })
+        merged.sessions = clubSessions.map(\.session)
+        merged.clubSessions = clubSessions
+        // The series spine can only trace one series: the first club (in the person's order) that has one that day.
+        merged.seriesRun = cells.compactMap { $0.cell.seriesRun }.first
+        var names: [String] = []
+        for name in cells.flatMap({ $0.cell.seriesNames }) where !names.contains(name) { names.append(name) }
+        merged.seriesNames = names
+        merged.clash = clashes.dates.contains(merged.date)
+        return merged
+    }
+
+    /// Every club's grid for a month has the same shape, so they combine cell by cell.
+    private static func mergeWeeks(_ perClub: [(slice: ClubSlice, weeks: [Overview.MonthWeek])], clashes: Clashes) -> [Overview.MonthWeek] {
+        guard let shape = perClub.first?.weeks else { return [] }
+        return shape.indices.map { i -> Overview.MonthWeek in
+            shape[i].indices.map { j -> Overview.MonthDayCell? in
+                guard shape[i][j] != nil else { return nil }
+                let cells = perClub.compactMap { club in club.weeks[i][j].map { (slice: club.slice, cell: $0) } }
+                return cells.isEmpty ? nil : mergeCells(cells, clashes: clashes)
+            }
+        }
+    }
+
+    /// Saturday and Sunday columns appear when any club in view plays at a weekend; every club's grid then has them.
+    static func slicesShowWeekend(_ slices: [ClubSlice]) -> Bool {
+        slices.contains { Overview.showsWeekend($0.sessions) }
+    }
+
+    /// The Month view across clubs.
+    static func mergeMonthGrid(_ slices: [ClubSlice], year: Int, month: Int, today: String, clashes: Clashes) -> MergedMonthGrid {
+        let weekend = slicesShowWeekend(slices)
+        let grids = slices.map { slice in
+            (slice: slice, grid: Overview.buildMonthGrid(
+                year: year, month: month, sessions: slice.sessions, entries: slice.entries,
+                series: slice.series, today: today, weekend: weekend
+            ))
+        }
+        return MergedMonthGrid(
+            weeks: mergeWeeks(grids.map { (slice: $0.slice, weeks: $0.grid.weeks) }, clashes: clashes),
+            seriesKey: grids
+                .flatMap { g in g.grid.seriesKey.map { MergedSeriesKeyEntry(entry: $0, clubId: g.slice.clubId) } }
+                .sorted { ($0.entry.dates.first ?? "") < ($1.entry.dates.first ?? "") }
+        )
+    }
+
+    /// The Year view across clubs.
+    static func mergeYearOverview(_ slices: [ClubSlice], year: Int, today: String, clashes: Clashes) -> [Overview.YearMonthOverview] {
+        let weekend = slicesShowWeekend(slices)
+        let perClub = slices.map { slice in
+            (slice: slice, months: Overview.buildYearOverview(
+                year: year, sessions: slice.sessions, entries: slice.entries,
+                series: slice.series, today: today, weekend: weekend
+            ))
+        }
+        return (0 ..< 12).map { i in
+            Overview.YearMonthOverview(
+                month: i + 1,
+                weeks: mergeWeeks(perClub.map { (slice: $0.slice, weeks: $0.months[i].weeks) }, clashes: clashes)
+            )
+        }
+    }
+
+    /// What the person has arranged on a day, for a Month/Year cell's
+    /// accessible name: who they are playing with (or that they are
+    /// looking), and — when more than one club is in view — at which club.
+    /// Empty when they have arranged nothing that day.
+    ///
+    /// One arrangement reads "with Pat Partner"; with clubs in view,
+    /// "Orewa: with Pat Partner"; several are joined with "; ". A second
+    /// session at the same club is told apart by its title.
+    static func describeDayArrangements(_ cell: Overview.MonthDayCell, clubShortName: ((ClubId) -> String)?) -> String {
+        let arranged = cell.clubSessions.filter { $0.arrangement != nil }
+        var perClub: [ClubId: Int] = [:]
+        for s in arranged { perClub[s.clubId, default: 0] += 1 }
+        return arranged
+            .map { s in
+                var whereParts: [String] = []
+                if let clubShortName { whereParts.append(clubShortName(s.clubId)) }
+                if (perClub[s.clubId] ?? 0) > 1 { whereParts.append(s.session.title) }
+                let place = whereParts.joined(separator: ", ")
+                return place.isEmpty ? (s.arrangement ?? "") : "\(place): \(s.arrangement ?? "")"
+            }
+            .joined(separator: "; ")
     }
 
     /// Past rows from every club, most recent first.
