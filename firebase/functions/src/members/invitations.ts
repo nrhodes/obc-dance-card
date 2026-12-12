@@ -70,7 +70,7 @@ import {
   memberJoinedEmail,
 } from '../email/templates/memberInvitation.js';
 import { createNotification } from '../notifications/create.js';
-import { promoteVisitorsForNewMember } from '../visitors/promotion.js';
+import { promoteVisitorsForNewMember, startConfirmClocks } from '../visitors/promotion.js';
 import { signUpWithVisitorHandler } from '../visitors/signUp.js';
 import { createVisitorHandler } from '../visitors/visitors.js';
 
@@ -354,34 +354,61 @@ function assertTakesInvitations(club: Club): string {
 }
 
 /**
- * "Book them as my partner for this session": an ordinary visitor with the
- * same name and address, booked by the very code "Add a visitor" uses and
- * under its rules. A refusal (session full or locked, the member already
- * booked, the visitor limit) is reported and does not stop the invitation.
+ * Whoever a member invites becomes one of that member's visitors, marked
+ * `invitedToJoin`, so the member can book sessions with them straight away
+ * (Neil, 2026-12-12): the partner search lists them alongside members. Those
+ * bookings are ordinary visitor bookings, which the person is asked to
+ * confirm once they have joined (`promoteVisitorsForNewMember`).
+ *
+ * Best effort: a refusal (the visitor limit) leaves the invitation standing
+ * and returns nothing.
+ */
+async function invitedVisitorId(
+  req: CallableRequest<InviteMemberInput>,
+  cp: ClubPaths,
+  input: InviteMemberInput,
+  callerId: string,
+): Promise<string | undefined> {
+  const mine = await db.collection(cp.visitors()).where('createdByMemberId', '==', callerId).get();
+  const existing = mine.docs.map((d) => d.data() as Visitor).find((v) => v.email === input.email);
+  if (existing) {
+    if (!existing.invitedToJoin) await db.doc(cp.visitor(existing.id)).update({ invitedToJoin: true });
+    return existing.id;
+  }
+  try {
+    const created = await createVisitorHandler({
+      ...req,
+      data: {
+        clubId: cp.clubId,
+        displayName: `${input.firstName} ${input.lastName}`.slice(0, 80),
+        email: input.email,
+        // The invitation email already says whatever needs saying.
+        courtesyEmails: false,
+      },
+    } as CallableRequest<CreateVisitorInput>);
+    await db.doc(cp.visitor(created.visitor.id)).update({ invitedToJoin: true });
+    return created.visitor.id;
+  } catch (err) {
+    if (err instanceof HttpsError) return undefined;
+    throw err;
+  }
+}
+
+/**
+ * "Book them as my partner for this session": booked by the very code "Add a
+ * visitor" uses and under its rules. A refusal (session full or locked, the
+ * member already booked, the visitor limit) is reported and does not stop
+ * the invitation.
  */
 async function bookAsVisitor(
   req: CallableRequest<InviteMemberInput>,
   cp: ClubPaths,
   input: InviteMemberInput,
-  callerId: string,
+  visitorId: string | undefined,
 ): Promise<{ booked: boolean; reason?: string; date?: string }> {
   const book = input.book!;
+  if (!visitorId) return { booked: false, reason: 'You have reached the limit of visitors for this programme year.' };
   try {
-    const mine = await db.collection(cp.visitors()).where('createdByMemberId', '==', callerId).get();
-    let visitorId = mine.docs.map((d) => d.data() as Visitor).find((v) => v.email === input.email)?.id;
-    if (!visitorId) {
-      const created = await createVisitorHandler({
-        ...req,
-        data: {
-          clubId: cp.clubId,
-          displayName: `${input.firstName} ${input.lastName}`.slice(0, 80),
-          email: input.email,
-          // The invitation email already says they have been put down to play.
-          courtesyEmails: false,
-        },
-      } as CallableRequest<CreateVisitorInput>);
-      visitorId = created.visitor.id;
-    }
     const signedUp = await signUpWithVisitorHandler({
       ...req,
       data: { clubId: cp.clubId, scope: 'session', year: book.year, sessionId: book.sessionId, visitorId },
@@ -429,7 +456,10 @@ export async function inviteMemberHandler(req: CallableRequest<InviteMemberInput
   const mineSnap = await db.collection(cp.memberInvitations()).where('inviterMemberIds', 'array-contains', caller.uid).get();
   const myOpen = mineSnap.docs.map((d) => d.data() as MemberInvitation).filter((i) => isOpen(i));
   const already = myOpen.find((i) => i.emailLower === emailLower);
-  if (already) return { outcome: 'addedToExisting', invitation: already };
+  if (already) {
+    await invitedVisitorId(req, cp, input, caller.uid);
+    return { outcome: 'addedToExisting', invitation: already };
+  }
   if (myOpen.length >= MAX_OPEN_PER_MEMBER) {
     throw new HttpsError(
       'resource-exhausted',
@@ -481,7 +511,8 @@ export async function inviteMemberHandler(req: CallableRequest<InviteMemberInput
   }
 
   let invitation = result.invitation;
-  const booking = input.book ? await bookAsVisitor(req, cp, input, caller.uid) : undefined;
+  const visitorId = await invitedVisitorId(req, cp, input, caller.uid);
+  const booking = input.book ? await bookAsVisitor(req, cp, input, visitorId) : undefined;
 
   if (result.outcome === 'sent') {
     if (booking?.booked) {
@@ -681,6 +712,8 @@ export async function respondToMemberInvitationHandler(
 
   const joined = await joinIfReady(cp, input.invitationId, { emailNewMember: false });
   if (joined) {
+    // They are here now, so their week to confirm earlier bookings starts.
+    await startConfirmClocks(joined.memberId);
     // Someone with no session is signed straight in; someone already signed
     // in simply gains the club.
     return req.auth?.uid

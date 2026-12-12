@@ -442,7 +442,8 @@ ${phones(['profile-card-2', 'Notification preferences in Profile.'])}
   <li>They go to the club’s web address, enter their email address and the code they are sent, check their details and accept.</li>
   <li>A club administrator confirms them. They are a member once both have happened, in either order, and you are told.</li>
 </ol>
-<p>The same offer appears when a search for a partner finds nobody: tap <strong>Invite them to join</strong>, and leave <strong>Book them as my partner</strong> ticked to book the session with them straight away. Until they have joined they are booked as your visitor.</p>
+<p>The same offer appears when a search for a partner finds nobody: tap <strong>Invite them to join</strong>, and leave <strong>Book them as my partner</strong> ticked to book the session with them straight away.</p>
+<p>Anyone you have invited, from a session or from the Members page, can be booked before they join. Search for them as you would a member: they are listed as <strong>invited, not joined yet</strong>, and choosing them books the session straight away. When they join, they are asked to confirm the sessions you booked together, one by one or all at once, and have 7 days from when they first sign in. Each one they confirm goes on their card as well as yours. Any they decline or leave unanswered stay as you booked them, and you are told.</p>
 <p><strong>People you’ve invited</strong>, further down ${ui('Members')}, shows how each invitation stands. Tap <strong>Withdraw</strong> to take one back. An invitation nobody answers lapses after 30 days. You can send five a day.</p>
 <p>Only signed-in, active members can see the directory. When someone leaves the club and their account is deactivated, they lose access to it at once.</p>
 </div>

@@ -10,21 +10,27 @@ import {
   paths,
   type DecideMemberInvitationInput,
   type Entry,
+  type Invite,
   type InviteMemberInput,
   type Member,
   type MemberInvitation,
   type MemberInvitationDetails,
   type RequestLoginCodeInput,
+  type RespondToInviteInput,
   type RespondToMemberInvitationInput,
   type SetMemberInvitesInput,
+  type SignUpWithVisitorInput,
   type UserDoc,
   type VerifyLoginCodeInput,
   type VerifyLoginCodeResult,
+  type Visitor,
   type WithdrawMemberInvitationInput,
 } from '@obc/shared';
 import { auth, db } from '../lib/admin.js';
 import { EMULATOR_OUTBOX } from '../email/provider.js';
 import { requestLoginCodeHandler, verifyLoginCodeHandler } from '../auth/emailCode.js';
+import { respondToInviteHandler } from '../entries/invites.js';
+import { signUpWithVisitorHandler } from '../visitors/signUp.js';
 import { cp, fakeCallableRequest, makeMember, makeProgramme, notificationsFor, sessionInFuture } from '../testing/fixtures.js';
 import {
   INVITES_PER_DAY,
@@ -283,14 +289,126 @@ describe('inviteMember', () => {
     expect(second.booking?.booked).toBe(false);
     expect(second.booking?.reason).toBeTruthy();
 
-    // On joining, the visitor booking stays as it is and the inviter is told to invite them.
+    // On joining, the booking stays a confirmed visitor booking, and the new
+    // member is asked to confirm it (Neil, 2026-12-12).
     const signedIn = await signInByCode(email);
     await accept(result.invitation!.id, signedIn.ticket!);
     await decide(admin, result.invitation!.id, true);
-    expect((await notificationsFor(inviter, 'visitor_promoted')).length).toBe(1);
+    const told = await notificationsFor(inviter, 'visitor_promoted');
+    expect(told).toHaveLength(1);
+    expect(told[0]!.body).toContain('has been asked to confirm the session you booked together');
     const after = (await db.doc(cp.entry(entry.id)).get()).data() as Entry;
+    expect(after.status).toBe('confirmed');
     expect(after.partner).toMatchObject({ kind: 'visitor' });
-  }, 20_000);
+
+    const joined = (await auth.getUserByEmail(email)).uid;
+    const asked = (await db.collection(cp.invites()).where('toMemberId', '==', joined).get()).docs.map((d) => d.data() as Invite);
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toMatchObject({ fromMemberId: inviter, status: 'pending', sessionIds: [sessionId], scope: 'session' });
+    // Their week to answer has not started: they have not signed in as a member yet.
+    expect(asked[0]!.expiryStartsAtSignIn).toBe(true);
+    await signInByCode(email);
+    const started = (await db.doc(cp.invite(asked[0]!.id)).get()).data() as Invite;
+    expect(started.expiryStartsAtSignIn).toBeUndefined();
+    const sevenDays = Date.now() + 7 * 24 * 3600 * 1000;
+    expect(new Date(started.expiresAt).getTime()).toBeLessThanOrEqual(sevenDays);
+    expect(new Date(started.expiresAt).getTime()).toBeLessThanOrEqual(new Date(asked[0]!.expiresAt).getTime());
+    const visitorId = asked[0]!.replacesVisitorId!;
+    expect(visitorId).toBeTruthy();
+    expect((await notificationsFor(joined, 'invite_received'))[0]!.body).toContain('booked a session with you before you joined');
+
+    // Their own acceptance makes it an ordinary member pairing, on both cards.
+    const confirmed = await respondToInviteHandler(
+      fakeCallableRequest<RespondToInviteInput>({ inviteId: asked[0]!.id, accept: true }, { uid: joined }),
+    );
+    expect(confirmed.entries).toHaveLength(2);
+    const [mine, theirs] = await Promise.all(
+      [inviter, joined].map(async (m) => (await db.doc(cp.entry(`${sessionId}_${m}`)).get()).data() as Entry),
+    );
+    expect(mine!.partner).toMatchObject({ kind: 'member', memberId: joined });
+    expect(theirs!.partner).toMatchObject({ kind: 'member', memberId: inviter });
+    expect(mine!.pairingId).toBe(theirs!.pairingId);
+    expect(mine!.status).toBe('confirmed');
+    // The visitor record existed only to give that booking a name.
+    expect((await db.doc(cp.visitor(visitorId)).get()).exists).toBe(false);
+    expect((await notificationsFor(inviter, 'invite_accepted'))[0]!.title).toContain('confirmed your booking');
+  }, 30_000);
+
+  it('makes whoever a member invites bookable by them, and puts each booked session to the new member separately', async () => {
+    const inviter = await makeMember(address('booker3'), { firstName: 'Bo', lastName: 'Booker' });
+    const prog = await makeProgramme({ dates: [sessionInFuture('wednesday'), sessionInFuture('thursday')] });
+    const email = address('bookable');
+
+    // Invited with no session (the Members page): they become the inviter's visitor.
+    const sent = await invite(inviter, email);
+    const visitors = (await db.collection(cp.visitors()).where('createdByMemberId', '==', inviter).get()).docs.map(
+      (d) => d.data() as Visitor,
+    );
+    expect(visitors).toHaveLength(1);
+    expect(visitors[0]).toMatchObject({ displayName: 'Pat Partner', invitedToJoin: true });
+
+    for (const sessionId of prog.sessionIds) {
+      await signUpWithVisitorHandler(
+        fakeCallableRequest<SignUpWithVisitorInput>(
+          { scope: 'session', year: prog.year, sessionId, visitorId: visitors[0]!.id },
+          { uid: inviter },
+        ),
+      );
+    }
+
+    const signedIn = await signInByCode(email);
+    await accept(sent.invitation!.id, signedIn.ticket!);
+    await decide(admin, sent.invitation!.id, true);
+    const joined = (await auth.getUserByEmail(email)).uid;
+    const asked = (await db.collection(cp.invites()).where('toMemberId', '==', joined).get()).docs.map((d) => d.data() as Invite);
+    expect(asked.map((i) => i.sessionIds).sort()).toEqual(prog.sessionIds.map((id) => [id]).sort());
+    expect(await notificationsFor(joined, 'invite_received')).toHaveLength(1);
+
+    // One confirmed, one declined: each stands on its own.
+    const [yes, no] = asked;
+    const respond = (inviteId: string, ok: boolean) =>
+      respondToInviteHandler(fakeCallableRequest<RespondToInviteInput>({ inviteId, accept: ok }, { uid: joined }));
+    await respond(yes!.id, true);
+    await respond(no!.id, false);
+    const mine = async (sessionId: string) => (await db.doc(cp.entry(`${sessionId}_${inviter}`)).get()).data() as Entry;
+    expect((await mine(yes!.sessionIds[0]!)).partner).toMatchObject({ kind: 'member', memberId: joined });
+    expect((await mine(no!.sessionIds[0]!)).partner).toMatchObject({ kind: 'visitor' });
+    // The declined booking still needs the visitor's name.
+    expect((await db.doc(cp.visitor(visitors[0]!.id)).get()).exists).toBe(true);
+  }, 40_000);
+
+  it('leaves a booking alone when the new member does not confirm it, or it is no longer there', async () => {
+    const inviter = await makeMember(address('booker2'), { firstName: 'Bo', lastName: 'Booker' });
+    const prog = await makeProgramme({ dates: [sessionInFuture('tuesday')] });
+    const sessionId = prog.sessionIds[0]!;
+
+    const join = async (email: string) => {
+      const sent = await invite(inviter, email, { book: { year: prog.year, sessionId } });
+      const signedIn = await signInByCode(email);
+      await accept(sent.invitation!.id, signedIn.ticket!);
+      await decide(admin, sent.invitation!.id, true);
+      const uid = (await auth.getUserByEmail(email)).uid;
+      const asked = (await db.collection(cp.invites()).where('toMemberId', '==', uid).get()).docs.map((d) => d.data() as Invite);
+      return { uid, asked: asked[0]! };
+    };
+    const respond = (uid: string, inviteId: string, yes: boolean) =>
+      respondToInviteHandler(fakeCallableRequest<RespondToInviteInput>({ inviteId, accept: yes }, { uid }));
+    const entryOf = async (m: string) => (await db.doc(cp.entry(`${sessionId}_${m}`)).get()).data() as Entry | undefined;
+
+    // Declined: the inviter's booking is untouched, and they are told it stays.
+    const first = await join(address('declines'));
+    await respond(first.uid, first.asked.id, false);
+    expect((await entryOf(inviter))!.partner).toMatchObject({ kind: 'visitor' });
+    expect(await entryOf(first.uid)).toBeUndefined();
+    expect((await notificationsFor(inviter, 'invite_declined'))[0]!.body).toContain('Your booking stays as it is');
+
+    // The booking has gone by the time they answer: nothing to confirm, and nothing is made up.
+    await db.doc(cp.entry(`${sessionId}_${inviter}`)).delete();
+    const second = await join(address('toolate'));
+    await db.doc(cp.entry(`${sessionId}_${inviter}`)).delete();
+    await expect(respond(second.uid, second.asked.id, true)).rejects.toMatchObject({ code: 'failed-precondition' });
+    expect(await entryOf(second.uid)).toBeUndefined();
+  }, 40_000);
 });
 
 describe('accepting and approving, in either order', () => {

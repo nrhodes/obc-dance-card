@@ -33,6 +33,8 @@ import { assertRateLimit } from '../lib/rateLimit.js';
 import { createNotification } from '../notifications/create.js';
 import { assertForceAllowed, assertSessionOpen, isFree, loadSession, memberRef, readEntry, repeatPartnerWarning, writePair, type LoadedSession } from './lib.js';
 import { parseInput } from '../lib/parseInput.js';
+import { deletePromotedVisitorIfUnused, standsWithVisitor } from '../visitors/promotion.js';
+import { longDate } from '../email/templates/memberInvitation.js';
 import {
   assertTeamValid,
   loadTeam,
@@ -282,7 +284,9 @@ export async function respondToInviteHandler(
       invite.fromMemberId,
       'invite_declined',
       'Your invite was declined',
-      `${actorName} declined your invite.`,
+      invite.replacesVisitorId
+        ? `${actorName} did not confirm ${invite.sessionIds.length === 1 ? 'a session' : 'the sessions'} you booked together. Your booking stays as it is—cancel it if you no longer want it.`
+        : `${actorName} declined your invite.`,
       { inviteId: invite.id },
     );
     return { invite, entries: [] };
@@ -324,12 +328,32 @@ export async function respondToInviteHandler(
     }
 
     // ---- reads: sessions, members, free-check, repeat-partner, other pending invites ----
-    const loaded: LoadedSession[] = [];
+    // Confirming bookings made before the member joined (`replacesVisitorId`,
+    // plan §21 B15.1): the sender is not free on these sessions, they hold
+    // the visitor booking this replaces. And the list is "whatever still
+    // stands": a session that has locked, a booking the sender has since
+    // cancelled or changed, or a date the new member has since committed
+    // elsewhere is left out (and stays exactly as it is) instead of
+    // failing the rest.
+    const replacing = inv.replacesVisitorId;
+
+    let loaded: LoadedSession[] = [];
     for (const sid of inv.sessionIds) {
       loaded.push(await loadSession(cp, tx, inv.year, sid));
     }
-    for (const ls of loaded) {
-      assertSessionOpen(ls.session, ls.weekday, ls.programme, { force: input.force });
+    if (replacing) {
+      loaded = loaded.filter((ls) => {
+        try {
+          assertSessionOpen(ls.session, ls.weekday, ls.programme, { force: input.force });
+          return true;
+        } catch {
+          return false;
+        }
+      });
+    } else {
+      for (const ls of loaded) {
+        assertSessionOpen(ls.session, ls.weekday, ls.programme, { force: input.force });
+      }
     }
 
     const fromSnap = await tx.get(db.doc(cp.member(inv.fromMemberId)));
@@ -347,12 +371,15 @@ export async function respondToInviteHandler(
     const toMember = toSnap.data() as Member;
 
     const conflictDates: string[] = [];
+    const standing: LoadedSession[] = [];
     for (const ls of loaded) {
       const [fromEntry, toEntry] = [
         await readEntry(cp, tx, ls.session.id, inv.fromMemberId),
         await readEntry(cp, tx, ls.session.id, actor.memberId),
       ];
-      if (!isFree(fromEntry) || !isFree(toEntry)) {
+      if (replacing) {
+        if (standsWithVisitor(fromEntry, replacing) && isFree(toEntry)) standing.push(ls);
+      } else if (!isFree(fromEntry) || !isFree(toEntry)) {
         conflictDates.push(ls.session.date);
       }
     }
@@ -362,11 +389,17 @@ export async function respondToInviteHandler(
         `Conflicting session(s): ${conflictDates.slice(0, MAX_LISTED_CONFLICTS).join(', ')}. The invite is still pending.`,
       );
     }
+    if (replacing) {
+      if (standing.length === 0) {
+        throw new HttpsError('failed-precondition', 'This can no longer be confirmed: the session has closed or the booking has changed. You can decline it.');
+      }
+      loaded = standing;
+    }
 
     const seriesForWarning = loaded.find((ls) => ls.series)?.series ?? null;
     const warning = await repeatPartnerWarning(cp, tx, seriesForWarning, fromMember, toMember);
 
-    const sessionIdSet = new Set(inv.sessionIds);
+    const sessionIdSet = new Set(loaded.map((ls) => ls.session.id));
     const toExpire = (await pendingInvitesInvolving(cp, tx, [inv.fromMemberId, actor.memberId])).filter(
       (other) => other.id !== inv.id && other.sessionIds.some((sid) => sessionIdSet.has(sid)),
     );
@@ -385,7 +418,14 @@ export async function respondToInviteHandler(
     }
 
     const now = new Date().toISOString();
-    const acceptedInvite: Invite = { ...inv, status: 'accepted', respondedAt: now, updatedAt: now };
+    // For a `replacesVisitorId` invite, the sessions actually confirmed.
+    const acceptedInvite: Invite = {
+      ...inv,
+      sessionIds: loaded.map((ls) => ls.session.id),
+      status: 'accepted',
+      respondedAt: now,
+      updatedAt: now,
+    };
     tx.set(inviteRef, acceptedInvite);
 
     for (const other of toExpire) {
@@ -410,13 +450,27 @@ export async function respondToInviteHandler(
       { inviteId: result.invite.id },
     );
   }
-  await createNotification(
-    result.invite.fromMemberId,
-    'invite_accepted',
-    'Your invite was accepted',
-    `${actorName} accepted your invite.`,
-    { inviteId: result.invite.id },
-  );
+  if (result.invite.replacesVisitorId) {
+    const n = result.invite.sessionIds.length;
+    const bookedDate = result.entries[0]?.date;
+    await createNotification(
+      result.invite.fromMemberId,
+      'invite_accepted',
+      n === 1 ? `${actorName} confirmed your booking` : `${actorName} confirmed your bookings`,
+      `${actorName} confirmed ${n === 1 ? `${bookedDate ? longDate(bookedDate) : 'the session'}, which` : `${n} sessions`} you booked together. ${n === 1 ? 'It is' : 'They are'} now on both your cards.`,
+      { inviteId: result.invite.id },
+    );
+    // Best effort: the pairings are made; a leftover record harms nothing.
+    await deletePromotedVisitorIfUnused(cp, result.invite.replacesVisitorId).catch(() => undefined);
+  } else {
+    await createNotification(
+      result.invite.fromMemberId,
+      'invite_accepted',
+      'Your invite was accepted',
+      `${actorName} accepted your invite.`,
+      { inviteId: result.invite.id },
+    );
+  }
   for (const other of result.expired) {
     await createNotification(
       other.fromMemberId,

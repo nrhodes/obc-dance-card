@@ -276,6 +276,12 @@ export interface Visitor extends Timestamps {
    * doc is kept, rather than deleted, to keep denormalising `displayName`).
    */
   promotedToMemberId?: Id;
+  /**
+   * Set by `inviteMember` (plan §21 B15.1): this is someone the member has
+   * invited to join the club. The partner search lists them alongside
+   * members, so sessions can be booked with them before they join.
+   */
+  invitedToJoin?: boolean;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -443,6 +449,21 @@ export interface Invite extends Timestamps {
   expiresAt: IsoDateTime;
   /** <= 200 chars. */
   message?: string;
+  /**
+   * Set when this invite asks a NEW member to confirm sessions the sender
+   * had already booked with them as a visitor, before they joined (plan §21
+   * B15.1). Until it is answered those bookings stand as visitor bookings;
+   * accepting turns each into an ordinary member pairing. The sender is
+   * therefore NOT free on these sessions, unlike every other pending invite.
+   */
+  replacesVisitorId?: Id;
+  /**
+   * On a `replacesVisitorId` invite to someone who has never signed in: the
+   * 7 days to answer have not started. `expiresAt` is the session's date
+   * until their first sign-in, which sets it 7 days out (or the session's
+   * date, whichever is earlier) and removes this flag.
+   */
+  expiryStartsAtSignIn?: boolean;
 }
 
 /* -------------------------------------------------------------------------- */

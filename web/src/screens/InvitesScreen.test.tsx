@@ -178,6 +178,30 @@ describe('InvitesScreen', () => {
     expect(await screen.findByText(/already played with John Smith/)).toBeTruthy();
   });
 
+  it('asks a new member to confirm sessions booked with them before they joined, one by one or all at once', async () => {
+    respondToInviteMock.mockResolvedValue({ invite: invite({ status: 'accepted' }), entries: [] });
+    invitesFixture = {
+      incoming: [
+        invite({ id: 'b1', replacesVisitorId: 'v1', sessionIds: ['s1'] }),
+        invite({ id: 'b2', replacesVisitorId: 'v1', sessionIds: ['s2'] }),
+      ],
+      outgoing: [],
+      resolved: [],
+      loading: false,
+    };
+    const user = userEvent.setup();
+    render(<InvitesScreen />);
+    expect(screen.getAllByText(/booked to play with you before you joined/)).toHaveLength(2);
+    expect(screen.queryByRole('button', { name: 'Accept' })).toBeNull();
+
+    await user.click(screen.getAllByRole('button', { name: 'Confirm' })[1]!);
+    expect(respondToInviteMock).toHaveBeenCalledWith({ inviteId: 'b2', accept: true });
+
+    respondToInviteMock.mockClear();
+    await user.click(screen.getByRole('button', { name: 'Confirm all 2 booked before you joined' }));
+    expect(respondToInviteMock.mock.calls.map((c) => c[0].inviteId)).toEqual(['b1', 'b2']);
+  });
+
   it('declines an incoming invite', async () => {
     respondToInviteMock.mockResolvedValueOnce({ invite: invite({ status: 'declined' }), entries: [] });
     invitesFixture = { incoming: [invite({})], outgoing: [], resolved: [], loading: false };

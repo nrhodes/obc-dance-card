@@ -36,7 +36,8 @@ function scopeLabel(invite: Invite): string {
     const n = invite.sessionIds.length;
     return `whole series: ${n} session${n === 1 ? '' : 's'}`;
   }
-  return 'single session';
+  const n = invite.sessionIds.length;
+  return n > 1 ? `${n} sessions` : 'single session';
 }
 
 function datesLabel(invite: Invite, sessions: Session[]): string {
@@ -76,6 +77,8 @@ function inviteHeadline(invite: Invite, look: InviteLookup): string {
       : null;
     return `Team invite from ${nameOf(invite.fromMemberId)}—${team}${sName ? ` (${sName})` : ''}`;
   }
+  // Sessions booked with them before they joined, now theirs to confirm (plan §21 B15.1).
+  if (invite.replacesVisitorId) return `${nameOf(invite.fromMemberId)} booked to play with you before you joined`;
   return `${nameOf(invite.fromMemberId)} invited you`;
 }
 
@@ -153,6 +156,23 @@ export function InvitesScreen() {
     }
   }
 
+  /** Bookings made before they joined: each can be answered alone, or all confirmed at once. */
+  const toConfirm = incoming.filter((item) => item.invite.replacesVisitorId);
+  async function handleConfirmAll() {
+    setBusyId('all');
+    setNotice(null);
+    for (const item of toConfirm) {
+      const key = keyOf(item);
+      setError(key, null);
+      try {
+        await respondToInvite({ inviteId: item.invite.id, accept: true, ...inClub(item) });
+      } catch (err) {
+        setError(key, mapActionError(err as AppError));
+      }
+    }
+    setBusyId(null);
+  }
+
   async function handleDecline(item: ClubInvite) {
     const { invite } = item;
     const key = keyOf(item);
@@ -205,6 +225,18 @@ export function InvitesScreen() {
         <h2>Incoming</h2>
         {loading && <p>Loading…</p>}
         {!loading && incoming.length === 0 && <p className="muted">No invites waiting for you.</p>}
+        {!loading && toConfirm.length > 1 && (
+          <div className="actions-row">
+            <button
+              type="button"
+              className="button button-primary"
+              disabled={busyId != null}
+              onClick={() => void handleConfirmAll()}
+            >
+              {busyId === 'all' ? 'Confirming…' : `Confirm all ${toConfirm.length} booked before you joined`}
+            </button>
+          </div>
+        )}
         {!loading &&
           incoming.map((item) => {
             const { invite } = item;
@@ -231,15 +263,15 @@ export function InvitesScreen() {
                   <button
                     type="button"
                     className="button button-primary"
-                    disabled={busyId === key}
+                    disabled={busyId === key || busyId === 'all'}
                     onClick={() => void handleAccept(item)}
                   >
-                    Accept
+                    {invite.replacesVisitorId ? 'Confirm' : 'Accept'}
                   </button>
                   <button
                     type="button"
                     className="button button-secondary"
-                    disabled={busyId === key}
+                    disabled={busyId === key || busyId === 'all'}
                     onClick={() => void handleDecline(item)}
                   >
                     Decline
@@ -276,7 +308,7 @@ export function InvitesScreen() {
                   <button
                     type="button"
                     className="button button-secondary"
-                    disabled={busyId === key}
+                    disabled={busyId === key || busyId === 'all'}
                     onClick={() => void handleWithdraw(item)}
                   >
                     Withdraw
