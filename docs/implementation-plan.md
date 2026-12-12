@@ -2173,6 +2173,15 @@ header switcher alone, with every screen scoped to the chosen club.
   rules change.
 - **Not built yet:** the other `/c/{clubId}/…` routes; the same for iOS;
   Profile showing each membership.
+- **iOS (built 2026-12-13):** the app no longer shows only the default club.
+  `ClubsModel` reads `users/{uid}.clubIds`, chooses the club as the web does
+  (the remembered choice, else the default club, else the first), and sets
+  `Club.current`; `AuthModel` reads the membership only once the club is
+  known. Someone in several clubs gets a switcher at the top of each tab and
+  in Profile; on a switch every store re-subscribes and the tab view is
+  rebuilt. A notification whose payload carries `clubId` opens in that club.
+  One club at a time throughout: the merged My card and Calendar, "Clubs
+  shown", and other clubs' invites in the Invites inbox are web-only.
 
 **Stage 5 — tidy-up.** Convert the review cohort into a demo club and delete
 `cohort`, its rules disjuncts and its per-callable checks (B14.2).

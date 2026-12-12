@@ -32,6 +32,13 @@ enum DeepLink: Equatable, Hashable {
         }
         return .notifications
     }
+
+    /// The club a payload belongs to, when it names one. Only then can a
+    /// notification from another of the person's clubs open in that club.
+    static func clubId(_ data: [String: Any]) -> ClubId? {
+        guard let clubId = data["clubId"] as? String, !clubId.isEmpty else { return nil }
+        return clubId
+    }
 }
 
 /// The five tabs. Invites and notifications share `inbox` (see `InboxView`)
@@ -71,6 +78,16 @@ final class Router: ObservableObject {
             selectedTab = .inbox
             inboxSegment = .alerts
         }
+    }
+
+    /// Back to the top of every tab: used when the club changes, since a
+    /// pushed screen belongs to the club it was opened in.
+    func popToRoots() {
+        cardPath = NavigationPath()
+        calendarPath = NavigationPath()
+        programmePath = NavigationPath()
+        inboxPath = NavigationPath()
+        profilePath = NavigationPath()
     }
 
     /// Opens a session from anywhere that already knows the ids, on the tab

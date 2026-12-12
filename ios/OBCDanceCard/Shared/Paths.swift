@@ -73,15 +73,22 @@ struct ClubPaths: Equatable {
 
 /// Which club the app is showing.
 ///
-/// Stage 1a: there is one club and no way to choose another, so `current` is
-/// a constant. Stage 3 resolves it from the signed-in person's memberships
-/// and stage 4 adds the switcher; the stores will then re-subscribe when it
-/// changes.
+/// `current` is set by `ClubsModel` from the signed-in person's memberships
+/// and their remembered choice, and by nothing else. Callables read it when
+/// they are issued and the stores when they subscribe, so after a switch the
+/// app re-subscribes everything (`OBCDanceCardApp`).
 enum Club {
-    /// The one club that exists today — `DEFAULT_CLUB_ID` in `shared/src/paths.ts`.
+    /// The original club — `DEFAULT_CLUB_ID` in `shared/src/paths.ts`. It
+    /// stands in while signed out, and is preferred for someone who has
+    /// made no choice and belongs to it.
     static let defaultClubId: ClubId = "orewa"
 
-    static let current = ClubPaths(clubId: defaultClubId)
+    private(set) static var current = ClubPaths(clubId: defaultClubId)
+
+    /// For `ClubsModel` only.
+    static func select(_ clubId: ClubId) {
+        current = ClubPaths(clubId: clubId)
+    }
 }
 
 /// Person-level paths: not owned by any one club.
@@ -89,6 +96,10 @@ enum Paths {
     /// The person's private record (login email, devices, prefs, iCal token).
     /// Was `memberPrivate/{memberId}` before stage 1b; the Swift model keeps
     /// the name `MemberPrivate`.
+    /// The person's public index: which clubs they belong to (`clubIds`),
+    /// maintained by the server and readable by them alone.
+    static func user(_ uid: String) -> String { "users/\(uid)" }
+
     static let userPrivates = "userPrivate"
     static func userPrivate(_ uid: String) -> String { "userPrivate/\(uid)" }
 

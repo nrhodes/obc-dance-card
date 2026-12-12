@@ -43,6 +43,7 @@ struct MainTabView: View {
         TabView(selection: $router.selectedTab) {
             NavigationStack(path: $router.cardPath) {
                 CardView()
+                    .toolbar { ClubSwitcherToolbarItem() }
                     .navigationDestination(for: Route.self) { destination($0) }
             }
             .tabItem { Label("My card", systemImage: "list.bullet.rectangle.portrait") }
@@ -50,6 +51,7 @@ struct MainTabView: View {
 
             NavigationStack(path: $router.calendarPath) {
                 CalendarView()
+                    .toolbar { ClubSwitcherToolbarItem() }
                     .navigationDestination(for: Route.self) { destination($0) }
             }
             .tabItem { Label("Calendar", systemImage: "calendar") }
@@ -57,6 +59,7 @@ struct MainTabView: View {
 
             NavigationStack(path: $router.programmePath) {
                 ProgrammeView()
+                    .toolbar { ClubSwitcherToolbarItem() }
                     .navigationDestination(for: Route.self) { destination($0) }
             }
             .tabItem { Label("Programme", systemImage: "list.bullet.clipboard") }
@@ -64,6 +67,7 @@ struct MainTabView: View {
 
             NavigationStack(path: $router.inboxPath) {
                 InboxView()
+                    .toolbar { ClubSwitcherToolbarItem() }
                     .navigationDestination(for: Route.self) { destination($0) }
             }
             .tabItem { Label("Inbox", systemImage: "tray") }
@@ -92,6 +96,40 @@ struct MainTabView: View {
             HelpView()
         case .privacy:
             PrivacyView()
+        }
+    }
+}
+
+/// Names the club in view at the top of each tab, and switches between the
+/// person's clubs — the counterpart of the web header's switcher. Absent for
+/// someone in one club: there is nothing to choose and nothing to say.
+struct ClubSwitcherToolbarItem: ToolbarContent {
+    @EnvironmentObject private var clubs: ClubsModel
+    @EnvironmentObject private var router: Router
+
+    var body: some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) {
+            if clubs.clubs.count > 1 {
+                Menu {
+                    ForEach(clubs.clubs) { club in
+                        Button {
+                            guard club.id != clubs.currentClubId else { return }
+                            router.popToRoots()
+                            clubs.select(club.id)
+                        } label: {
+                            if club.id == clubs.currentClubId {
+                                Label(club.name, systemImage: "checkmark")
+                            } else {
+                                Text(club.name)
+                            }
+                        }
+                    }
+                } label: {
+                    Text(clubs.currentClub?.shortName ?? clubs.currentClubId)
+                        .font(.subheadline.weight(.semibold))
+                }
+                .accessibilityLabel("Club: \(clubs.currentClub?.name ?? clubs.currentClubId). Switch club")
+            }
         }
     }
 }
