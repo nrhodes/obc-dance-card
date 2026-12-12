@@ -26,6 +26,13 @@ final class CardTeamsModel: ObservableObject {
     private var currentIds: [String] = []
     private var currentCohort: MemberCohort?
 
+    /// Nil follows the club in view; set for one of the person's other clubs.
+    private let fixedClub: ClubPaths?
+
+    init(club: ClubPaths? = nil) {
+        fixedClub = club
+    }
+
     /// `cohort` is the signed-in member's own (plan §8.1): the `teams` rule
     /// can only prove an id-in query that is also cohort-scoped.
     func refresh(entries: [Entry], cohort: MemberCohort?) {
@@ -36,7 +43,7 @@ final class CardTeamsModel: ObservableObject {
         listener?.remove()
         listener = nil
         guard !ids.isEmpty, let cohort else { teams = []; return }
-        listener = FirebaseService.db.collection(Club.current.teams)
+        listener = FirebaseService.db.collection((fixedClub ?? Club.current).teams)
             .whereField(FieldPath.documentID(), in: ids)
             .whereField("cohort", isEqualTo: cohort.rawValue)
             .addSnapshotListener { [weak self] snap, err in
@@ -60,6 +67,8 @@ struct CardView: View {
     @EnvironmentObject private var programme: ProgrammeStore
     @EnvironmentObject private var myEntries: MyEntriesStore
     @EnvironmentObject private var router: Router
+    @EnvironmentObject private var clubs: ClubsModel
+    @EnvironmentObject private var otherClubs: OtherClubsDataStore
     @StateObject private var teamsModel = CardTeamsModel()
 
     @State private var pastOpen = false
@@ -68,31 +77,72 @@ struct CardView: View {
 
     private var today: String { NZDate.today() }
 
-    private var upcoming: [CardWeekdayGroup] {
-        CardLogic.groupEntries(
-            entries: myEntries.entries.filter { $0.date >= today },
-            sessions: programme.sessions,
-            series: programme.series,
+    /// The club in view, from the app-level stores.
+    private var currentSlice: ClubSlice {
+        ClubSlice(
+            clubId: clubs.currentClubId,
             weekdays: programme.weekdays,
+            series: programme.series,
+            sessions: programme.sessions,
+            entries: myEntries.entries,
             teams: teamsModel.teams
         )
     }
 
-    private var past: [CardRow] {
-        Array(CardLogic.pastRows(
-            entries: myEntries.entries.filter { $0.date < today },
-            sessions: programme.sessions,
-            series: programme.series,
-            teams: teamsModel.teams
-        ).prefix(Self.pastLimit))
+    /// The clubs being shown, in the person's club order (plan §21 B14.6).
+    /// For a one-club person that is the current club alone, exactly as
+    /// before clubs existed. A club whose first data has not arrived is
+    /// left out until it does (`waiting`).
+    private var shownIds: [ClubId] {
+        clubs.shownClubIds.isEmpty ? [clubs.currentClubId] : clubs.shownClubIds
     }
 
-    private var loading: Bool { programme.loading || myEntries.loading }
+    private var slices: [ClubSlice] {
+        shownIds.compactMap { $0 == clubs.currentClubId ? currentSlice : otherClubs.slice($0) }
+    }
+
+    private var waiting: Bool {
+        shownIds.contains { $0 != clubs.currentClubId && otherClubs.slice($0) == nil }
+    }
+
+    /// True when rows need to say which club they are at.
+    private var multi: Bool { shownIds != [clubs.currentClubId] }
+
+    private var upcoming: [MergedWeekdayGroup] {
+        let ahead = slices.map { $0.filteringEntries { $0.date >= today } }
+        return MergedLogic.mergeCardGroups(ahead, clashes: MergedLogic.findClashes(ahead))
+    }
+
+    private var past: [MergedCardRow] {
+        Array(MergedLogic.mergePastRows(slices.map { $0.filteringEntries { $0.date < today } })
+            .prefix(Self.pastLimit))
+    }
+
+    private var hasClash: Bool {
+        upcoming.contains { $0.groups.contains { $0.rows.contains(where: \.clash) } }
+    }
+
+    private var loading: Bool { programme.loading || myEntries.loading || waiting }
+
+    private func shortName(_ clubId: ClubId) -> String {
+        clubs.clubs.first { $0.id == clubId }?.shortName ?? clubId
+    }
 
     var body: some View {
         List {
             if let error = myEntries.error {
                 Section { Text(error.message).foregroundStyle(.secondary) }
+            }
+
+            if clubs.clubs.count > 1 {
+                Section { ClubsShownRow() }
+            }
+
+            if !loading && hasClash {
+                Section {
+                    Text("You are booked at two clubs at the same time. The sessions are marked “Clash” below.")
+                        .foregroundStyle(.red)
+                }
             }
 
             if loading {
@@ -106,10 +156,13 @@ struct CardView: View {
                 ForEach(upcoming) { weekdayGroup in
                     Section(weekdayGroup.label) {
                         ForEach(weekdayGroup.groups) { group in
-                            if !group.title.isEmpty {
-                                Text(group.title)
-                                    .font(.subheadline.weight(.semibold))
-                                    .foregroundStyle(.secondary)
+                            if !group.title.isEmpty || multi {
+                                HStack {
+                                    Text(group.title)
+                                        .font(.subheadline.weight(.semibold))
+                                        .foregroundStyle(.secondary)
+                                    if multi { Badge(text: shortName(group.clubId)) }
+                                }
                             }
                             ForEach(group.rows) { row in
                                 cardRow(row)
@@ -139,8 +192,14 @@ struct CardView: View {
     }
 
     @ViewBuilder
-    private func cardRow(_ row: CardRow, showTitle: Bool = false) -> some View {
+    private func cardRow(_ merged: MergedCardRow, showTitle: Bool = false) -> some View {
+        let row = merged.row
         Button {
+            // A session at another club opens in that club: it becomes the club in view.
+            if merged.clubId != clubs.currentClubId {
+                router.popToRoots()
+                clubs.select(merged.clubId)
+            }
             router.openSession(year: row.entry.year, sessionId: row.entry.sessionId, from: .card)
         } label: {
             VStack(alignment: .leading, spacing: 4) {
@@ -148,6 +207,18 @@ struct CardView: View {
                     Text(Fmt.date(row.date)).font(.body.weight(.medium))
                     if row.isTeam {
                         Badge(text: "Team")
+                    }
+                    // Past rows have no series heading to carry the club's name.
+                    if showTitle && multi {
+                        Badge(text: shortName(merged.clubId))
+                    }
+                    if merged.clash {
+                        Text("Clash")
+                            .font(.caption.weight(.semibold))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 2)
+                            .foregroundStyle(.white)
+                            .background(Color.red, in: Capsule())
                     }
                 }
                 if showTitle {

@@ -70,6 +70,16 @@ final class ProgrammeStore: ObservableObject {
     @Published private(set) var loading = true
     @Published private(set) var error: SubscriptionError?
 
+    /// The club read. The app-level store follows the club in view; a store
+    /// made for one of the person's other clubs (merged My card and
+    /// Calendar, plan §21 B14.6) is fixed to that club.
+    private let fixedClub: ClubPaths?
+    private var club: ClubPaths { fixedClub ?? Club.current }
+
+    init(club: ClubPaths? = nil) {
+        fixedClub = club
+    }
+
     /// How many of the newest published years to load (current + next + one back).
     static let maxYears = 3
 
@@ -94,7 +104,7 @@ final class ProgrammeStore: ObservableObject {
 
     func start() {
         guard programmesListener == nil else { return }
-        programmesListener = FirebaseService.db.collection(Club.current.programmes)
+        programmesListener = FirebaseService.db.collection(club.programmes)
             .whereField("status", isEqualTo: ProgrammeStatus.published.rawValue)
             .order(by: "year", descending: true)
             .limit(to: Self.maxYears)
@@ -138,7 +148,7 @@ final class ProgrammeStore: ObservableObject {
             yearData[y] = YearData()
             let db = FirebaseService.db
             yearListeners[y] = [
-                db.collection(Club.current.weekdays(y)).addSnapshotListener { [weak self] snap, err in
+                db.collection(club.weekdays(y)).addSnapshotListener { [weak self] snap, err in
                     Task { @MainActor in
                         guard let self, self.yearData[y] != nil else { return }
                         if let err { logSubscriptionFailure("weekdays", err); self.error = SubscriptionError(code: "\((err as NSError).code)", resource: "the programme") }
@@ -149,7 +159,7 @@ final class ProgrammeStore: ObservableObject {
                         self.recompute()
                     }
                 },
-                db.collection(Club.current.series(y)).addSnapshotListener { [weak self] snap, err in
+                db.collection(club.series(y)).addSnapshotListener { [weak self] snap, err in
                     Task { @MainActor in
                         guard let self, self.yearData[y] != nil else { return }
                         if let err { logSubscriptionFailure("series", err); self.error = SubscriptionError(code: "\((err as NSError).code)", resource: "the programme") }
@@ -160,7 +170,7 @@ final class ProgrammeStore: ObservableObject {
                         self.recompute()
                     }
                 },
-                db.collection(Club.current.sessions(y)).addSnapshotListener { [weak self] snap, err in
+                db.collection(club.sessions(y)).addSnapshotListener { [weak self] snap, err in
                     Task { @MainActor in
                         guard let self, self.yearData[y] != nil else { return }
                         if let err { logSubscriptionFailure("sessions", err); self.error = SubscriptionError(code: "\((err as NSError).code)", resource: "the programme") }
@@ -750,6 +760,14 @@ final class MyEntriesStore: ObservableObject {
     private var listener: ListenerRegistration?
     private var currentUid: String?
 
+    /// As for `ProgrammeStore`: nil follows the club in view.
+    private let fixedClub: ClubPaths?
+    private var club: ClubPaths { fixedClub ?? Club.current }
+
+    init(club: ClubPaths? = nil) {
+        fixedClub = club
+    }
+
     func start(uid: String?) {
         guard uid != currentUid || listener == nil else { return }
         stop()
@@ -760,7 +778,7 @@ final class MyEntriesStore: ObservableObject {
             return
         }
         loading = true
-        listener = FirebaseService.db.collection(Club.current.entries)
+        listener = FirebaseService.db.collection(club.entries)
             .whereField("memberId", isEqualTo: uid)
             .order(by: "date")
             .addSnapshotListener { [weak self] snap, err in

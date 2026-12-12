@@ -8,8 +8,9 @@
 //  extra on screen. With several, Profile offers a switcher; the choice is
 //  remembered per person on this device.
 //
-//  Every screen shows the current club only. (The web merges a person's
-//  clubs into My card and Calendar; that is not built here yet.)
+//  The person-centred screens merge the clubs the person has chosen to show
+//  (`shownClubIds`, saved on their account); every other screen shows the
+//  current club only.
 //
 //  `AuthModel` waits for this before reading the person's membership: it
 //  reads their membership of the *current* club, so the club has to be known
@@ -34,6 +35,28 @@ enum ClubChoice {
     }
 
     static func storageKey(uid: String) -> String { "obc.currentClub.\(uid)" }
+
+    /// The clubs to merge into My card and Calendar: every club the person
+    /// belongs to except the ones they have hidden — but never none. If
+    /// hiding would leave nothing (they left the only club they kept), all
+    /// are shown.
+    static func shown(clubIds: [ClubId], hidden: [ClubId]) -> [ClubId] {
+        let shown = clubIds.filter { !hidden.contains($0) }
+        return shown.isEmpty ? clubIds : shown
+    }
+
+    /// The hidden set that leaves exactly `shown` on screen, or nil when
+    /// that would be no club at all — at least one always stays shown.
+    static func hidden(clubIds: [ClubId], forShown shown: [ClubId]) -> [ClubId]? {
+        guard clubIds.contains(where: { shown.contains($0) }) else { return nil }
+        return clubIds.filter { !shown.contains($0) }
+    }
+
+    /// "All" when every club is shown, otherwise the shown clubs' short names.
+    static func describeShown(clubs: [ClubSummary], shownClubIds: [ClubId]) -> String {
+        let shown = clubs.filter { shownClubIds.contains($0.id) }
+        return shown.count == clubs.count ? "All" : shown.map(\.shortName).joined(separator: ", ")
+    }
 }
 
 /// What the switcher needs from a club's record.
@@ -49,6 +72,10 @@ final class ClubsModel: ObservableObject {
     /// The clubs the signed-in person is an active member of. Empty when signed out.
     @Published private(set) var clubs: [ClubSummary] = []
     @Published private(set) var currentClubId: ClubId = Club.defaultClubId
+    /// The clubs My card and Calendar merge: a subset of `clubs`, in the
+    /// same order, never empty while the person has a club. A club left out
+    /// is still reachable through the switcher.
+    @Published private(set) var shownClubIds: [ClubId] = []
 
     /// The person whose clubs these are; nil when signed out.
     private(set) var uid: String?
@@ -59,6 +86,12 @@ final class ClubsModel: ObservableObject {
 
     private var listener: ListenerRegistration?
     private var clubIds: [ClubId] = []
+    /// `users/{uid}.hiddenClubIds`: the account's saved choice.
+    private var savedHidden: [ClubId] = []
+    /// A change the person has just made, shown at once while the server
+    /// saves it; cleared when the last save finishes.
+    private var pendingHidden: [ClubId]?
+    private var savesInFlight = 0
     private var names: [ClubId: (name: String, shortName: String)] = [:]
     private var resolved = false
 
@@ -80,6 +113,7 @@ final class ClubsModel: ObservableObject {
                         if !self.resolved { self.apply(clubIds: []) }
                         return
                     }
+                    self.savedHidden = snapshot?.data()?["hiddenClubIds"] as? [String] ?? []
                     self.apply(clubIds: snapshot?.data()?["clubIds"] as? [String] ?? [])
                 }
             }
@@ -91,6 +125,9 @@ final class ClubsModel: ObservableObject {
         uid = nil
         clubIds = []
         clubs = []
+        savedHidden = []
+        pendingHidden = nil
+        shownClubIds = []
         resolved = false
         currentClubId = Club.defaultClubId
         Club.select(Club.defaultClubId)
@@ -101,6 +138,31 @@ final class ClubsModel: ObservableObject {
         guard let uid, clubIds.contains(clubId), clubId != currentClubId else { return }
         UserDefaults.standard.set(clubId, forKey: ClubChoice.storageKey(uid: uid))
         setCurrent(clubId)
+    }
+
+    /// Show exactly these clubs on My card and Calendar. Ignored if it would
+    /// leave none shown. Applied at once and saved on the account; if saving
+    /// fails it falls back to what is saved.
+    func setShown(_ shown: [ClubId]) {
+        guard let next = ClubChoice.hidden(clubIds: clubIds, forShown: shown) else { return }
+        pendingHidden = next
+        rebuild()
+        savesInFlight += 1
+        Task { @MainActor in
+            do {
+                try await Api.setHiddenClubs(next)
+                // Usually the snapshot has already said so; this covers the gap if it has not.
+                self.savedHidden = next
+            } catch {
+                #if DEBUG
+                print("callable_failed setHiddenClubs \(ErrorMapper.toAppError(error).code)")
+                #endif
+            }
+            // Only the last of several quick changes hands back to the saved copy.
+            self.savesInFlight -= 1
+            if self.savesInFlight == 0 { self.pendingHidden = nil }
+            self.rebuild()
+        }
     }
 
     /// True when `clubId` is one of the person's clubs.
@@ -129,6 +191,8 @@ final class ClubsModel: ObservableObject {
         clubs = clubIds.map { id in
             ClubSummary(id: id, name: names[id]?.name ?? id, shortName: names[id]?.shortName ?? id)
         }
+        let shown = ClubChoice.shown(clubIds: clubIds, hidden: pendingHidden ?? savedHidden)
+        if shown != shownClubIds { shownClubIds = shown }
     }
 
     /// Club names, for the switcher. Only clubs the person belongs to are readable.

@@ -293,6 +293,16 @@ enum Api {
         }
     }
 
+    // ---------------------------------------------------------- the person
+
+    /// "Clubs shown" on My card and Calendar (plan §21 B14.6). Person-level:
+    /// the HIDDEN set is saved on the account, so it is the same on every
+    /// device and a club joined later shows by default. The server keeps
+    /// only the caller's own clubs and refuses to hide them all.
+    static func setHiddenClubs(_ hiddenClubIds: [ClubId]) async throws {
+        try await Callable.call("setHiddenClubs", ["hiddenClubIds": hiddenClubIds])
+    }
+
     // ------------------------------------------------- invitations to join
 
     /// Invites someone to join the club, optionally booking them as the
