@@ -156,6 +156,23 @@ export function InvitesScreen() {
     }
   }
 
+  /** Bookings made before they joined: each can be answered alone, or all confirmed at once. */
+  const toConfirm = incoming.filter((item) => item.invite.replacesVisitorId);
+  async function handleConfirmAll() {
+    setBusyId('all');
+    setNotice(null);
+    for (const item of toConfirm) {
+      const key = keyOf(item);
+      setError(key, null);
+      try {
+        await respondToInvite({ inviteId: item.invite.id, accept: true, ...inClub(item) });
+      } catch (err) {
+        setError(key, mapActionError(err as AppError));
+      }
+    }
+    setBusyId(null);
+  }
+
   async function handleDecline(item: ClubInvite) {
     const { invite } = item;
     const key = keyOf(item);
@@ -208,6 +225,18 @@ export function InvitesScreen() {
         <h2>Incoming</h2>
         {loading && <p>Loading…</p>}
         {!loading && incoming.length === 0 && <p className="muted">No invites waiting for you.</p>}
+        {!loading && toConfirm.length > 1 && (
+          <div className="actions-row">
+            <button
+              type="button"
+              className="button button-primary"
+              disabled={busyId != null}
+              onClick={() => void handleConfirmAll()}
+            >
+              {busyId === 'all' ? 'Confirming…' : `Confirm all ${toConfirm.length} booked before you joined`}
+            </button>
+          </div>
+        )}
         {!loading &&
           incoming.map((item) => {
             const { invite } = item;
@@ -234,7 +263,7 @@ export function InvitesScreen() {
                   <button
                     type="button"
                     className="button button-primary"
-                    disabled={busyId === key}
+                    disabled={busyId === key || busyId === 'all'}
                     onClick={() => void handleAccept(item)}
                   >
                     {invite.replacesVisitorId ? 'Confirm' : 'Accept'}
@@ -242,7 +271,7 @@ export function InvitesScreen() {
                   <button
                     type="button"
                     className="button button-secondary"
-                    disabled={busyId === key}
+                    disabled={busyId === key || busyId === 'all'}
                     onClick={() => void handleDecline(item)}
                   >
                     Decline
@@ -279,7 +308,7 @@ export function InvitesScreen() {
                   <button
                     type="button"
                     className="button button-secondary"
-                    disabled={busyId === key}
+                    disabled={busyId === key || busyId === 'all'}
                     onClick={() => void handleWithdraw(item)}
                   >
                     Withdraw

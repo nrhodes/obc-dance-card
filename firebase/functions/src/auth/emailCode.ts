@@ -22,6 +22,7 @@ import {
 } from '@obc/shared';
 import { auth, db } from '../lib/admin.js';
 import { activeMembershipsOf, brandNameForClubs } from '../lib/clubs.js';
+import { startConfirmClocks } from '../visitors/promotion.js';
 import { callableOptions } from '../lib/callable.js';
 import { assertRateLimit } from '../lib/rateLimit.js';
 import { clientIpFromForwardedFor, trustedHopsFromEnv } from '../lib/clientIp.js';
@@ -245,6 +246,8 @@ export async function verifyLoginCodeHandler(
   if (memberUid) {
     result.token = await auth.createCustomToken(memberUid);
     await db.doc(paths.userPrivate(memberUid)).set({ lastLoginAt: new Date().toISOString() }, { merge: true });
+    // Bookings made with them before they joined: their week to confirm starts now.
+    await startConfirmClocks(memberUid);
   }
   if (invitedTo.length > 0) {
     result.invitations = await offersFor(invitedTo);

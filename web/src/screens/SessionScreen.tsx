@@ -448,6 +448,28 @@ export function SessionScreen() {
     }
   }
 
+  /** Someone the member invited to join, picked in the partner search: booked like a visitor. */
+  async function handleBookInvited(visitorId: string) {
+    if (!session) return;
+    setInviteBusy(true);
+    setInviteError(null);
+    try {
+      await signUpWithVisitor({
+        scope: 'session',
+        year,
+        visitorId,
+        sessionId: session.id,
+        ...(onBehalfOfMemberId ? { onBehalfOfMemberId } : {}),
+      });
+      setInviteDialog(null);
+      setNotice('Booked. They will be asked to confirm once they join.');
+    } catch (err) {
+      setInviteError(mapActionError(err as AppError));
+    } finally {
+      setInviteBusy(false);
+    }
+  }
+
   async function handleArrangeSubstitute(coverFor: 'self' | 'partner', substitute: PartnerRefInput) {
     if (!ownEntry) return;
     setSubstituteBusy(true);
@@ -785,6 +807,8 @@ export function SessionScreen() {
           error={inviteError}
           onClose={() => setInviteDialog(null)}
           onSubmit={(input) => void handleSendInvite(input)}
+          invited={visitors.filter((v) => v.invitedToJoin && !v.promotedToMemberId)}
+          onBookInvited={(visitorId) => void handleBookInvited(visitorId)}
           onInviteNewMember={
             canInviteNewMember
               ? (typed) => {

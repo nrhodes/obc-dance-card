@@ -248,7 +248,9 @@ async function purgeClub(cp: ClubPaths, now: Date, writer: BatchWriter, counts: 
       invite.fromMemberId,
       'invite_expired',
       'Your invite expired',
-      'Your partner invite expired without a response.',
+      invite.replacesVisitorId
+        ? 'A session you booked with someone before they joined was not confirmed by them in time. Your booking stays as it is—cancel it if you no longer want it.'
+        : 'Your partner invite expired without a response.',
       { inviteId: invite.id },
     );
   }

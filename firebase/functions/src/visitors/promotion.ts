@@ -19,10 +19,20 @@
  * entries keep rendering a name.
  */
 import { randomUUID } from 'node:crypto';
-import { todayNZ, type Entry, type Invite, type Member, type Visitor, type ClubPaths } from '@obc/shared';
+import { FieldValue } from 'firebase-admin/firestore';
+import {
+  paths,
+  todayNZ,
+  type ClubPaths,
+  type Entry,
+  type Invite,
+  type Member,
+  type MemberPrivate,
+  type Visitor,
+} from '@obc/shared';
 import { db } from '../lib/admin.js';
 import { audit } from '../lib/audit.js';
-import { clubName } from '../lib/clubs.js';
+import { activeMembershipsOf, clubName } from '../lib/clubs.js';
 import { createNotification } from '../notifications/create.js';
 
 function refIsVisitor(ref: Entry['partner'], visitorId: string): boolean {
@@ -45,13 +55,28 @@ export function standsWithVisitor(entry: Entry | null | undefined, visitorId: st
   );
 }
 
+/** How long a new member has to answer, once they have signed in (Neil, 2026-12-12). */
+const CONFIRM_WINDOW_MS = 7 * 24 * 3600 * 1000;
+
+/** No invite outlives its session: about midday NZ on the session's date. */
+function sessionDayEnd(date: string): number {
+  return new Date(`${date}T00:00:00.000Z`).getTime();
+}
+
 /**
  * Asks the new member to confirm the sessions `sponsor` had booked with them
- * as a visitor (Neil, 2026-12-12): one pending invite per programme year,
- * carrying `replacesVisitorId`. Nothing about the bookings changes here, so
- * they stay confirmed visitor bookings until the new member answers; the
- * pairing itself is made by `respondToInvite`, which is the new member's own
- * acceptance (invariant I2). Returns how many sessions were put to them.
+ * as a visitor (Neil, 2026-12-12): one pending invite PER SESSION, each
+ * carrying `replacesVisitorId`, so they can confirm some and decline others.
+ * Nothing about the bookings changes here, so they stay confirmed visitor
+ * bookings until the new member answers; the pairing itself is made by
+ * `respondToInvite`, which is the new member's own acceptance (invariant I2).
+ *
+ * The 7 days to answer run from the new member's first sign-in, not from the
+ * day they were added: someone imported in March who first opens the app in
+ * May still gets their week (`startConfirmClocks`). Someone who has signed in
+ * before (a member of another club) is counted as here already.
+ *
+ * Returns how many sessions were put to them.
  */
 async function askToConfirmBookings(
   cp: ClubPaths,
@@ -66,45 +91,73 @@ async function askToConfirmBookings(
   const bookings = futureEntries
     .filter((e) => e.memberId === sponsor.id && standsWithVisitor(e, visitor.id))
     .sort((a, b) => a.date.localeCompare(b.date));
-  const byYear = new Map<number, Entry[]>();
-  for (const e of bookings) {
-    const year = Number(e.date.slice(0, 4));
-    byYear.set(year, [...(byYear.get(year) ?? []), e]);
-  }
+  if (bookings.length === 0) return 0;
+
+  const person = (await db.doc(paths.userPrivate(newMember.id)).get()).data() as MemberPrivate | undefined;
+  const hasSignedIn = !!person?.lastLoginAt;
+  const nowMs = Date.now();
+  const now = new Date(nowMs).toISOString();
+  const invites = bookings.map((e): Invite => ({
+    id: randomUUID(),
+    scope: 'session',
+    year: Number(e.date.slice(0, 4)),
+    sessionIds: [e.sessionId],
+    seriesId: null,
+    teamId: null,
+    fromMemberId: sponsor.id,
+    toMemberId: newMember.id,
+    status: 'pending',
+    createdBy: sponsor.id,
+    expiresAt: new Date(
+      hasSignedIn ? Math.min(nowMs + CONFIRM_WINDOW_MS, sessionDayEnd(e.date)) : sessionDayEnd(e.date),
+    ).toISOString(),
+    ...(hasSignedIn ? {} : { expiryStartsAtSignIn: true }),
+    replacesVisitorId: visitor.id,
+    createdAt: now,
+    updatedAt: now,
+  }));
+  const batch = db.batch();
+  for (const invite of invites) batch.set(db.doc(cp.invite(invite.id)), invite);
+  await batch.commit();
 
   const sponsorName = `${sponsor.firstName} ${sponsor.lastName}`;
-  for (const [year, entries] of byYear) {
-    const now = new Date().toISOString();
-    const last = entries[entries.length - 1]!.date;
-    const invite: Invite = {
-      id: randomUUID(),
-      scope: 'session',
-      year,
-      sessionIds: entries.map((e) => e.sessionId),
-      seriesId: null,
-      teamId: null,
-      fromMemberId: sponsor.id,
-      toMemberId: newMember.id,
-      status: 'pending',
-      createdBy: sponsor.id,
-      // Open until the last of the sessions: about midday NZ on its date. A
-      // session that has locked by the time they answer is simply left out.
-      expiresAt: new Date(`${last}T00:00:00.000Z`).toISOString(),
-      replacesVisitorId: visitor.id,
-      createdAt: now,
-      updatedAt: now,
-    };
-    await db.doc(cp.invite(invite.id)).set(invite);
-    const n = entries.length;
-    await createNotification(
-      newMember.id,
-      'invite_received',
-      `${sponsorName} booked ${n === 1 ? 'a session' : `${n} sessions`} with you`,
-      `${sponsorName} booked ${n === 1 ? 'a session' : `${n} sessions`} with you before you joined. Confirm ${n === 1 ? 'it' : 'them'} to put ${n === 1 ? 'it' : 'them'} on your card.`,
-      { inviteId: invite.id, sessionId: invite.sessionIds[0]!, year: String(year), clubId: cp.clubId },
-    );
+  const n = invites.length;
+  const first = invites[0]!;
+  await createNotification(
+    newMember.id,
+    'invite_received',
+    `${sponsorName} booked ${n === 1 ? 'a session' : `${n} sessions`} with you`,
+    `${sponsorName} booked ${n === 1 ? 'a session' : `${n} sessions`} with you before you joined. Confirm ${n === 1 ? 'it' : 'the ones you want'} to put ${n === 1 ? 'it' : 'them'} on your card.`,
+    { inviteId: first.id, sessionId: first.sessionIds[0]!, year: String(first.year), clubId: cp.clubId },
+  );
+  return n;
+}
+
+/**
+ * Starts the 7 days on every "confirm what was booked before you joined"
+ * invite still waiting for this person's first sign-in, in each of their
+ * clubs. Called when they sign in. Never throws: at worst an invite stays
+ * open until its session, which is where it started.
+ */
+export async function startConfirmClocks(uid: string): Promise<void> {
+  try {
+    const nowMs = Date.now();
+    const now = new Date(nowMs).toISOString();
+    for (const { cp } of await activeMembershipsOf(uid)) {
+      const snap = await db.collection(cp.invites()).where('toMemberId', '==', uid).where('status', '==', 'pending').get();
+      for (const doc of snap.docs) {
+        const invite = doc.data() as Invite;
+        if (!invite.expiryStartsAtSignIn) continue;
+        await doc.ref.update({
+          expiresAt: new Date(Math.min(nowMs + CONFIRM_WINDOW_MS, new Date(invite.expiresAt).getTime())).toISOString(),
+          expiryStartsAtSignIn: FieldValue.delete(),
+          updatedAt: now,
+        });
+      }
+    }
+  } catch {
+    // Signing in matters more than this.
   }
-  return bookings.length;
 }
 
 /**

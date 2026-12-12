@@ -2546,16 +2546,25 @@ is a mistake, please talk to the club." (not sent to a suppressed address).
   *(Changed 2026-12-12, Neil: someone who has already agreed to play with the
   inviter should be able to confirm those sessions once they join. On joining,
   by invitation or by import, each sponsor's plain confirmed bookings with that
-  visitor are put to the new member as ONE pending invite per programme year
-  carrying `Invite.replacesVisitorId`. Until it is answered the bookings stand
-  exactly as they were. Accepting ("Confirm" on the Invites page) rewrites
+  visitor are put to the new member as one pending invite PER SESSION, each
+  carrying `Invite.replacesVisitorId`, so they can confirm some and decline
+  others (the Invites page also offers "Confirm all"). Until one is answered
+  its booking stands exactly as it was. Accepting ("Confirm" on the Invites page) rewrites
   each booking that still stands as a mirrored member pairing, in the same
   transaction as any other acceptance, so I2 holds: the pairing exists only by
   the new member's own act. A session that has locked, a booking since
   cancelled or changed, or a date the new member has since committed elsewhere
   is left out and left alone. Declining, or never answering, changes nothing:
-  the sponsor is told and their bookings stay visitor bookings. The invite
-  runs until the last of its sessions. The visitor record is deleted once no
+  the sponsor is told and their bookings stay visitor bookings. Each invite
+  stays open for 7 days from the new member's first sign-in (never past its
+  session): until then it carries `expiryStartsAtSignIn`, which
+  `verifyLoginCode` clears, so someone imported long before they first open
+  the app still gets their week; someone who has signed in before (a member
+  of another club) gets 7 days from joining. Anyone a member invites,
+  from a session or from the Members page, becomes that member's visitor
+  marked `Visitor.invitedToJoin`, and the partner search lists such people
+  alongside members; picking one books the session straight away as a
+  visitor booking. The visitor record is deleted once no
   future booking mentions it. A sender with such an invite pending is not
   free on its sessions, unlike every other pending invite.)*;
   audit entries `member_invited` / `member_invitation_approved`; notify the

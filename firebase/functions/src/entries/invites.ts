@@ -34,6 +34,7 @@ import { createNotification } from '../notifications/create.js';
 import { assertForceAllowed, assertSessionOpen, isFree, loadSession, memberRef, readEntry, repeatPartnerWarning, writePair, type LoadedSession } from './lib.js';
 import { parseInput } from '../lib/parseInput.js';
 import { deletePromotedVisitorIfUnused, standsWithVisitor } from '../visitors/promotion.js';
+import { longDate } from '../email/templates/memberInvitation.js';
 import {
   assertTeamValid,
   loadTeam,
@@ -284,7 +285,7 @@ export async function respondToInviteHandler(
       'invite_declined',
       'Your invite was declined',
       invite.replacesVisitorId
-        ? `${actorName} did not confirm the sessions you booked together. Your bookings stay as they are—cancel any you no longer want.`
+        ? `${actorName} did not confirm ${invite.sessionIds.length === 1 ? 'a session' : 'the sessions'} you booked together. Your booking stays as it is—cancel it if you no longer want it.`
         : `${actorName} declined your invite.`,
       { inviteId: invite.id },
     );
@@ -390,7 +391,7 @@ export async function respondToInviteHandler(
     }
     if (replacing) {
       if (standing.length === 0) {
-        throw new HttpsError('failed-precondition', 'None of these sessions can be confirmed any more. You can decline this.');
+        throw new HttpsError('failed-precondition', 'This can no longer be confirmed: the session has closed or the booking has changed. You can decline it.');
       }
       loaded = standing;
     }
@@ -451,11 +452,12 @@ export async function respondToInviteHandler(
   }
   if (result.invite.replacesVisitorId) {
     const n = result.invite.sessionIds.length;
+    const bookedDate = result.entries[0]?.date;
     await createNotification(
       result.invite.fromMemberId,
       'invite_accepted',
-      `${actorName} confirmed your bookings`,
-      `${actorName} confirmed ${n === 1 ? 'the session' : `${n} sessions`} you booked together. ${n === 1 ? 'It is' : 'They are'} now on both your cards.`,
+      n === 1 ? `${actorName} confirmed your booking` : `${actorName} confirmed your bookings`,
+      `${actorName} confirmed ${n === 1 ? `${bookedDate ? longDate(bookedDate) : 'the session'}, which` : `${n} sessions`} you booked together. ${n === 1 ? 'It is' : 'They are'} now on both your cards.`,
       { inviteId: result.invite.id },
     );
     // Best effort: the pairings are made; a leftover record harms nothing.
