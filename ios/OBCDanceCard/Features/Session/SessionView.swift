@@ -70,6 +70,7 @@ struct SessionView: View {
     @EnvironmentObject private var programme: ProgrammeStore
     @EnvironmentObject private var directory: MembersDirectoryStore
     @EnvironmentObject private var visitorsStore: VisitorsStore
+    @EnvironmentObject private var memberInvitations: MemberInvitationsStore
     @EnvironmentObject private var teamsStore: TeamsStore
     @StateObject private var model = SessionEntriesModel()
 
@@ -448,7 +449,27 @@ struct SessionView: View {
                 selfId: selfId,
                 excludeMemberIds: confirmedMemberIds,
                 seriesSessionCount: seriesDoc?.sessionIds.count,
-                initialMember: initialMemberId.flatMap { directory.byId[$0] }
+                initialMember: initialMemberId.flatMap { directory.byId[$0] },
+                invited: visitorsStore.visitors.filter { $0.invitedToJoin == true && $0.promotedToMemberId == nil },
+                onBookInvited: { visitorId in
+                    await run("Booked. They will be asked to confirm once they join.") {
+                        try await Api.signUpWithVisitor(
+                            scope: .session,
+                            year: year,
+                            sessionId: sessionId,
+                            seriesId: nil,
+                            visitorId: visitorId
+                        )
+                    }
+                },
+                inviteNewMember: memberInvitations.invitesOn
+                    ? InvitePartnerSheet.InviteNewMember(
+                        session: session.map {
+                            InviteMemberSheet.SessionRef(year: year, sessionId: sessionId, label: Fmt.date($0.date))
+                        },
+                        clubName: memberInvitations.clubName
+                    )
+                    : nil
             ) { toMemberId, message, scope in
                 await run("Invite sent.") {
                     try await Api.sendInvite(

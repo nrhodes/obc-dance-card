@@ -44,6 +44,7 @@ enum Tab: Hashable {
 enum Route: Hashable {
     case session(year: Int, sessionId: String)
     case visitors
+    case memberInvitations
     case help
     case privacy
 }

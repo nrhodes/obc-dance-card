@@ -142,6 +142,18 @@ enum InviteStatus: String, Codable, Hashable {
     case pending, accepted, declined, cancelled, expired
 }
 
+/// `MEMBER_INVITATION_STATUSES` (plan §21 B15.1). A value this build does not
+/// know reads as `.unrecognised`, never as a decoding failure.
+enum MemberInvitationStatus: String, Codable, Hashable {
+    case open, joined, declinedByInvitee, declinedByAdmin, expired, withdrawn
+    case unrecognised = "__unrecognised__"
+
+    init(from decoder: Decoder) throws {
+        let raw = try decoder.singleValueContainer().decode(String.self)
+        self = MemberInvitationStatus(rawValue: raw) ?? .unrecognised
+    }
+}
+
 /// `INVITE_SCOPES`
 enum InviteScope: String, Codable, Hashable {
     case session, series, team

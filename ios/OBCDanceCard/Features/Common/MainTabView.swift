@@ -86,6 +86,8 @@ struct MainTabView: View {
             SessionView(year: year, sessionId: sessionId)
         case .visitors:
             VisitorsView()
+        case .memberInvitations:
+            MemberInvitationsView()
         case .help:
             HelpView()
         case .privacy:

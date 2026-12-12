@@ -51,6 +51,13 @@ struct ClubPaths: Equatable {
     var entries: String { "\(root)entries" }
     func entry(_ entryId: String) -> String { "\(root)entries/\(entryId)" }
 
+    /// The club's own record (`clubs/{clubId}`): its name and settings.
+    var club: String { "clubs/\(clubId)" }
+
+    /// Invitations to join the club (plan §21 B15.1). A member may read only
+    /// the ones carrying their own id in `inviterMemberIds`.
+    var memberInvitations: String { "\(root)memberInvitations" }
+
     var invites: String { "\(root)invites" }
     func invite(_ inviteId: String) -> String { "\(root)invites/\(inviteId)" }
 

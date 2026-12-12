@@ -64,6 +64,19 @@ struct ClaimResult: Decodable {
     let repeatPartnerWarning: Bool?
 }
 
+/// `inviteMember` (plan §21 B15.1). Every answer is about this club only.
+struct InviteMemberResult: Decodable {
+    struct Booking: Decodable {
+        let booked: Bool
+        let reason: String?
+    }
+
+    /// `sent` | `addedToExisting` | `alreadyMember` | `reactivationRequested`.
+    let outcome: String
+    /// Present when the member asked to book the person for a session.
+    let booking: Booking?
+}
+
 struct CreateVisitorResult: Decodable {
     let visitor: Visitor
     /// Non-blocking warnings, e.g. a display-name collision (plan §12.6).
@@ -274,6 +287,25 @@ enum Api {
             }
             try await batch.commit()
         }
+    }
+
+    // ------------------------------------------------- invitations to join
+
+    /// Invites someone to join the club, optionally booking them as the
+    /// member's partner (a visitor booking) for one session.
+    static func inviteMember(
+        firstName: String,
+        lastName: String,
+        email: String,
+        book: (year: Int, sessionId: String)?
+    ) async throws -> InviteMemberResult {
+        var data: [String: Any] = ["firstName": firstName, "lastName": lastName, "email": email]
+        if let book { data["book"] = ["year": book.year, "sessionId": book.sessionId] }
+        return try await Callable.call("inviteMember", club: Club.current, data, as: InviteMemberResult.self)
+    }
+
+    static func withdrawMemberInvitation(invitationId: String) async throws {
+        try await Callable.call("withdrawMemberInvitation", club: Club.current, ["invitationId": invitationId])
     }
 
     // ------------------------------------------------------------ visitors

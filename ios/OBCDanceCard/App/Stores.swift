@@ -563,6 +563,76 @@ final class VisitorsStore: ObservableObject {
     }
 }
 
+// MARK: - Invitations to join the club
+
+/// Whether the club lets its members invite people, the club's name for the
+/// wording, and the invitations carrying the signed-in member's id (plan §21
+/// B15.1). Mirrors the web's `useMemberInvitesOn` and
+/// `useMyMemberInvitations`: the rules let a member read exactly the
+/// invitations this query asks for.
+@MainActor
+final class MemberInvitationsStore: ObservableObject {
+    /// False until known, and for a club that has not turned invitations on.
+    @Published private(set) var invitesOn = false
+    @Published private(set) var clubName: String?
+    @Published private(set) var invitations: [MemberInvitation] = []
+    @Published private(set) var error: SubscriptionError?
+
+    private var clubListener: ListenerRegistration?
+    private var listener: ListenerRegistration?
+    private var currentUid: String?
+
+    func start(uid: String?) {
+        guard uid != currentUid || listener == nil else { return }
+        stop()
+        currentUid = uid
+        guard let uid else { return }
+
+        clubListener = FirebaseService.db.document(Club.current.club)
+            .addSnapshotListener { [weak self] snap, err in
+                Task { @MainActor in
+                    guard let self else { return }
+                    if let err {
+                        logSubscriptionFailure("club_member_invites", err)
+                        self.invitesOn = false
+                    } else {
+                        let data = snap?.data()
+                        self.invitesOn = (data?["memberInvites"] as? String) == "approval"
+                        self.clubName = data?["name"] as? String
+                    }
+                }
+            }
+
+        listener = FirebaseService.db.collection(Club.current.memberInvitations)
+            .whereField("inviterMemberIds", arrayContains: uid)
+            .addSnapshotListener { [weak self] snap, err in
+                Task { @MainActor in
+                    guard let self else { return }
+                    if let err {
+                        logSubscriptionFailure("my_member_invitations", err)
+                        self.invitations = []
+                        self.error = SubscriptionError(code: "\((err as NSError).code)", resource: "your invitations")
+                    } else {
+                        self.invitations = snap?.documents.compactMap { try? $0.data(as: MemberInvitation.self) } ?? []
+                        self.error = nil
+                    }
+                }
+            }
+    }
+
+    func stop() {
+        clubListener?.remove()
+        clubListener = nil
+        listener?.remove()
+        listener = nil
+        currentUid = nil
+        invitesOn = false
+        clubName = nil
+        invitations = []
+        error = nil
+    }
+}
+
 // MARK: - My entries
 
 /// The signed-in member's own entries (`entries where memberId == uid`,

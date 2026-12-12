@@ -1,7 +1,8 @@
 //
 //  InvitesView.swift
 //  Invites inbox — the counterpart of `web/src/screens/InvitesScreen.tsx`.
-//  Incoming pending invites (Accept/Decline), outgoing pending ones
+//  Incoming pending invites (Accept/Decline; Confirm for a session booked
+//  before the member joined), outgoing pending ones
 //  (Withdraw), and the last ten resolved invites, read-only. Every mutation
 //  goes through `respondToInvite` / `cancelInvite` (plan §3.3).
 //
@@ -32,6 +33,15 @@ struct InvitesView: View {
                     ProgressView()
                 } else if invites.incoming.isEmpty {
                     Text("No invites waiting for you.").foregroundStyle(.secondary)
+                }
+                if !invites.loading && toConfirm.count > 1 {
+                    Button(busyId == Self.allBusy
+                           ? "Confirming…"
+                           : "Confirm all \(toConfirm.count) booked before you joined") {
+                        Task { await confirmAll() }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(busyId != nil)
                 }
                 ForEach(invites.incoming) { invite in
                     incomingRow(invite)
@@ -86,12 +96,12 @@ struct InvitesView: View {
                 Text(error).foregroundStyle(.red).font(.subheadline)
             }
             HStack {
-                Button("Accept") { Task { await respond(invite, accept: true) } }
+                Button(invite.replacesVisitorId != nil ? "Confirm" : "Accept") { Task { await respond(invite, accept: true) } }
                     .buttonStyle(.borderedProminent)
                 Button("Decline") { Task { await respond(invite, accept: false) } }
                     .buttonStyle(.bordered)
             }
-            .disabled(busyId == invite.id)
+            .disabled(busyId == invite.id || busyId == Self.allBusy)
         }
         .padding(.vertical, 4)
     }
@@ -139,7 +149,12 @@ struct InvitesView: View {
     /// "<name> wants you to be captain of <team>" (plan §12A.3).
     private func headline(_ invite: Invite) -> String {
         let from = directory.nameOf(invite.fromMemberId)
-        guard invite.scope == .team else { return "\(from) invited you" }
+        guard invite.scope == .team else {
+            // A session booked with them before they joined, now theirs to confirm (plan §21 B15.1).
+            return invite.replacesVisitorId != nil
+                ? "\(from) booked to play with you before you joined"
+                : "\(from) invited you"
+        }
         let teamName = invite.teamId.flatMap { teams.team(id: $0)?.name } ?? "a team"
         if invite.kind == .captaincy {
             return "\(from) wants you to be captain of \(teamName)"
@@ -154,6 +169,29 @@ struct InvitesView: View {
     }
 
     // MARK: - Actions
+
+    /// `busyId` while "Confirm all" runs; no invite has this id.
+    private static let allBusy = "all"
+
+    /// Sessions booked before they joined: each can be answered alone, or all confirmed at once.
+    private var toConfirm: [Invite] {
+        invites.incoming.filter { $0.replacesVisitorId != nil }
+    }
+
+    private func confirmAll() async {
+        let pending = toConfirm
+        busyId = Self.allBusy
+        notice = nil
+        for invite in pending {
+            errorById[invite.id] = nil
+            do {
+                _ = try await Api.respondToInvite(inviteId: invite.id, accept: true)
+            } catch {
+                errorById[invite.id] = ErrorMapper.action(error)
+            }
+        }
+        busyId = nil
+    }
 
     private func respond(_ invite: Invite, accept: Bool) async {
         busyId = invite.id
