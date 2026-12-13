@@ -115,7 +115,7 @@ struct AppLockView: View {
                 .font(.system(size: iconSize))
                 .foregroundStyle(.secondary)
                 .accessibilityHidden(true)
-            Text("Dance Card is locked")
+            Text("\(Brand.productName) is locked")
                 .font(.title2.weight(.semibold))
             if let error = lock.lastError {
                 Text(error).foregroundStyle(.red)
