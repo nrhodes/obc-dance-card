@@ -237,7 +237,7 @@ private struct PushSection: View {
             switch push.state {
             case .denied:
                 Text("Notifications are turned off for this app.")
-                Text("Turn them back on in Settings › Notifications › Dance Card.")
+                Text("Turn them back on in Settings › Notifications › \(Brand.productShortName).")
                     .font(.footnote).foregroundStyle(.secondary)
             case .enabled:
                 Text("Notifications are on for this device.")
