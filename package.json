@@ -28,11 +28,11 @@
     "smoke": "node scripts/post-deploy-smoke.mjs"
   },
   "devDependencies": {
-    "eslint": "^10.16.0",
-    "firebase-tools": "^15.38.1",
-    "prettier": "^3.10.2",
+    "eslint": "^10.17.0",
+    "firebase-tools": "^15.39.0",
+    "prettier": "^3.10.3",
     "typescript": "^5.7.2",
-    "typescript-eslint": "^8.74.0"
+    "typescript-eslint": "^8.75.0"
   },
   "overrides": {
     "@firebase/firestore": {
