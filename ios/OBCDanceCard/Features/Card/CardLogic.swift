@@ -42,6 +42,22 @@ struct CardWeekdayGroup: Identifiable, Hashable {
 }
 
 enum CardLogic {
+    /// True while a booking made with someone before they joined is waiting
+    /// for them to confirm it (plan §21 B15.1): they are a member now and
+    /// have been asked (a pending invite carrying `replacesVisitorId`), but
+    /// until they answer the booking is still recorded against the visitor.
+    /// `outgoing` is the signed-in member's own pending invites for the
+    /// entry's club. Mirrors `awaitsJoinerConfirmation`.
+    static func awaitsJoinerConfirmation(_ outgoing: [Invite], _ entry: Entry) -> Bool {
+        guard entry.status == .confirmed, let visitorId = entry.partner?.visitorId else { return false }
+        return outgoing.contains {
+            $0.status == .pending
+                && $0.fromMemberId == entry.memberId
+                && $0.replacesVisitorId == visitorId
+                && $0.sessionIds.contains(entry.sessionId)
+        }
+    }
+
     /// True for any entry that still occupies a place on the card (plan §5.6
     /// status list, minus `cancelled`). Mirrors `isActiveCardEntry`.
     static func isActive(_ entry: Entry) -> Bool {
@@ -52,8 +68,10 @@ enum CardLogic {
     /// (visitor)"`, `"with John Smith — sub: Amy Lee for John Smith"`,
     /// `"with John Smith — you're covered by Amy Lee"`, `"Looking for a
     /// partner"`, `"Available"`, or a team's name.
-    /// Mirrors `describeCardStatus`.
-    static func describeStatus(_ entry: Entry, teams: [Team] = []) -> String {
+    /// Mirrors `describeCardStatus`. `awaitingConfirmation`: the partner was
+    /// booked before they joined and has not confirmed yet
+    /// (`awaitsJoinerConfirmation`).
+    static func describeStatus(_ entry: Entry, teams: [Team] = [], awaitingConfirmation: Bool = false) -> String {
         if let teamId = entry.teamId {
             return teams.first(where: { $0.id == teamId })?.name ?? "On a team"
         }
@@ -61,6 +79,7 @@ enum CardLogic {
         if entry.status == .available { return "Available" }
         if entry.status == .confirmed, let partner = entry.partner {
             var text = "with \(partner.displayName)"
+            if awaitingConfirmation { return "\(text)—waiting for them to confirm" }
             if partner.kind == .visitor { text += " (visitor)" }
             if let sub = entry.partnerSubstitute {
                 text += "—sub: \(sub.displayName) for \(partner.displayName)"
@@ -93,12 +112,16 @@ enum CardLogic {
         return "Session"
     }
 
-    private static func toRow(_ entry: Entry, sessions: [Session], series: [Series], teams: [Team]) -> CardRow {
+    private static func toRow(
+        _ entry: Entry, sessions: [Session], series: [Series], teams: [Team], outgoing: [Invite] = []
+    ) -> CardRow {
         CardRow(
             entry: entry,
             title: sessionTitle(entry, sessions: sessions, series: series),
             date: entry.date,
-            statusText: describeStatus(entry, teams: teams),
+            statusText: describeStatus(
+                entry, teams: teams, awaitingConfirmation: awaitsJoinerConfirmation(outgoing, entry)
+            ),
             isTeam: entry.teamId != nil
         )
     }
@@ -112,7 +135,8 @@ enum CardLogic {
         sessions: [Session],
         series: [Series],
         weekdays: [WeekdayProgramme],
-        teams: [Team] = []
+        teams: [Team] = [],
+        outgoing: [Invite] = []
     ) -> [CardWeekdayGroup] {
         let active = entries.filter(isActive)
         var byWeekday: [Weekday: [Entry]] = [:]
@@ -142,7 +166,7 @@ enum CardLogic {
                 groups.append(CardGroup(
                     key: key,
                     title: title,
-                    rows: sorted.map { toRow($0, sessions: sessions, series: series, teams: teams) }
+                    rows: sorted.map { toRow($0, sessions: sessions, series: series, teams: teams, outgoing: outgoing) }
                 ))
             }
             groups.sort { ($0.rows.first?.date ?? "") < ($1.rows.first?.date ?? "") }

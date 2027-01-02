@@ -154,8 +154,10 @@ enum Roster {
     }
 
     /// One-line summary of the signed-in member's own entry, for the
-    /// "You: …" banner. Mirrors `describeOwnEntry`.
-    static func describeOwnEntry(_ entry: Entry, teams: [Team]) -> String? {
+    /// "You: …" banner. Mirrors `describeOwnEntry`. `awaitingConfirmation`:
+    /// the partner was booked before they joined and has not confirmed yet
+    /// (`CardLogic.awaitsJoinerConfirmation`).
+    static func describeOwnEntry(_ entry: Entry, teams: [Team], awaitingConfirmation: Bool = false) -> String? {
         if entry.status == .cancelled { return nil }
         if let teamId = entry.teamId {
             if let team = teams.first(where: { $0.id == teamId }) {
@@ -166,6 +168,9 @@ enum Roster {
         if entry.status == .confirmed, let partner = entry.partner {
             if let sub = entry.partnerSubstitute {
                 return "You: confirmed with \(partner.displayName) (sub this week: \(sub.displayName))"
+            }
+            if awaitingConfirmation {
+                return "You: booked with \(partner.displayName)—they've joined and been asked to confirm"
             }
             return "You: confirmed with \(partner.displayName)"
                 + (partner.kind == .visitor ? " (visitor)" : "")

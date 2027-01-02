@@ -164,6 +164,39 @@ final class MergedClubsTests: XCTestCase {
         )
     }
 
+    /// A booking made with someone before they joined says they are yet to
+    /// confirm, in the day cell and on the card; the same booking at a club
+    /// with no such request is an ordinary visitor's.
+    func testABookingAwaitingANewMembersConfirmationSaysSo() throws {
+        let json = #"{ "id": "i1", "scope": "session", "year": 2027, "sessionIds": ["\#(Fx.sessionId)"], "fromMemberId": "member-a", "toMemberId": "new-member", "status": "pending", "expiresAt": "2027-01-11T00:00:00.000Z", "replacesVisitorId": "v1" }"#
+        let request = try JSONDecoder().decode(Invite.self, from: Data(json.utf8))
+        let booking = Fx.entry(partner: .visitor(visitorId: "v1", displayName: "Pat Partner"))
+        let a = slice("orewa", entries: [booking]).withOutgoingInvites([request])
+        let b = slice("testclub", entries: [booking])
+
+        XCTAssertTrue(CardLogic.awaitsJoinerConfirmation([request], booking))
+        XCTAssertFalse(CardLogic.awaitsJoinerConfirmation([], booking))
+        XCTAssertFalse(CardLogic.awaitsJoinerConfirmation([request], Fx.entry(memberId: "someone-else", partner: booking.partner)))
+        XCTAssertFalse(CardLogic.awaitsJoinerConfirmation([request], Fx.entry(sessionId: "another-session", partner: booking.partner)))
+        XCTAssertFalse(CardLogic.awaitsJoinerConfirmation(
+            [request], Fx.entry(partner: .visitor(visitorId: "v2", displayName: "Someone Else"))
+        ))
+        XCTAssertFalse(CardLogic.awaitsJoinerConfirmation([request], Fx.entry(partner: partner)))
+
+        let grid = MergedLogic.mergeMonthGrid([a, b], year: 2027, month: 1, today: "2027-01-01", clashes: Clashes())
+        let cell = try XCTUnwrap(grid.weeks.flatMap { $0 }.compactMap { $0 }.first { $0.date == "2027-01-11" })
+        XCTAssertEqual(
+            MergedLogic.describeDayArrangements(cell) { $0 == "orewa" ? "Orewa" : "Test" },
+            "Orewa: with Pat Partner—waiting for them to confirm; Test: with Pat Partner (visitor)"
+        )
+
+        let rows = MergedLogic.mergeCardGroups([a, b], clashes: Clashes()).flatMap { $0.groups.flatMap(\.rows) }
+        XCTAssertEqual(
+            Dictionary(uniqueKeysWithValues: rows.map { ($0.clubId, $0.row.statusText) }),
+            ["orewa": "with Pat Partner—waiting for them to confirm", "testclub": "with Pat Partner (visitor)"]
+        )
+    }
+
     // MARK: Clubs shown
 
     func testHiddenClubsAreLeftOutButNeverAllOfThem() {
