@@ -95,12 +95,24 @@ export interface AppError {
   details?: unknown;
 }
 
+/**
+ * A `FirebaseError` from any copy of the SDK. `instanceof` alone is not
+ * enough: when two versions of `@firebase/util` end up installed, the
+ * functions client throws ITS copy's class, which is not the one imported
+ * here (a dependency update did exactly that on 2027-01-02, and every
+ * callable refusal reached the screen as "Something went wrong"). The SDK
+ * names every such error `FirebaseError`, whichever copy made it.
+ */
+function isFirebaseError(err: unknown): err is FirebaseError {
+  return err instanceof FirebaseError || (err instanceof Error && err.name === 'FirebaseError');
+}
+
 /** Excludes `FirebaseError` — that must go through the real conversion below (prefix-stripping, `details` extraction), not this passthrough. */
 function isAppError(err: unknown): err is AppError {
   return (
     typeof err === 'object' &&
     err !== null &&
-    !(err instanceof FirebaseError) &&
+    !isFirebaseError(err) &&
     typeof (err as { code?: unknown }).code === 'string' &&
     typeof (err as { message?: unknown }).message === 'string'
   );
@@ -125,7 +137,7 @@ export function toAppError(err: unknown): AppError {
   if (isAppError(err)) {
     return err;
   }
-  if (err instanceof FirebaseError) {
+  if (isFirebaseError(err)) {
     const code = err.code.startsWith('functions/') ? err.code.slice('functions/'.length) : err.code;
     // Callable errors carry the HttpsError third arg as `.details` (not part
     // of the base `FirebaseError` type, hence the narrow cast).
