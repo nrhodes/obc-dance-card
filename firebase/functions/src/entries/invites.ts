@@ -22,6 +22,7 @@ import {
   type SendInviteResult,
   type Series,
   type Team,
+  type Visitor,
   type ClubPaths,
 } from '@obc/shared';
 import { db } from '../lib/admin.js';
@@ -134,15 +135,28 @@ export async function sendInviteHandler(req: CallableRequest<SendInviteInput>): 
       assertSessionOpen(ls.session, ls.weekday, ls.programme, { force: input.force });
     }
 
+    // A series invite fills in around sessions the sender already holds with
+    // this same person from before they joined (plan §21 B15.1): those are
+    // visitor bookings the new member has been (or was) asked to confirm one
+    // by one, so the series invite covers only the rest instead of being
+    // refused. Any other commitment on one of the dates still refuses it.
+    const bookedAsVisitor =
+      input.scope === 'series'
+        ? (await tx.get(db.collection(cp.visitors()).where('promotedToMemberId', '==', input.toMemberId))).docs
+            .map((d) => d.data() as Visitor)
+            .filter((v) => v.createdByMemberId === actor.memberId)
+        : [];
+
     const conflictDates: string[] = [];
+    const toInvite: LoadedSession[] = [];
     for (const ls of target) {
       const [fromEntry, toEntry] = [
         await readEntry(cp, tx, ls.session.id, actor.memberId),
         await readEntry(cp, tx, ls.session.id, input.toMemberId),
       ];
-      if (!isFree(fromEntry) || !isFree(toEntry)) {
-        conflictDates.push(ls.session.date);
-      }
+      if (isFree(fromEntry) && isFree(toEntry)) toInvite.push(ls);
+      else if (isFree(toEntry) && bookedAsVisitor.some((v) => standsWithVisitor(fromEntry, v.id))) continue;
+      else conflictDates.push(ls.session.date);
     }
     if (conflictDates.length > 0) {
       throw new HttpsError(
@@ -150,6 +164,13 @@ export async function sendInviteHandler(req: CallableRequest<SendInviteInput>): 
         `Already committed on: ${conflictDates.slice(0, MAX_LISTED_CONFLICTS).join(', ')}.`,
       );
     }
+    if (toInvite.length === 0) {
+      throw new HttpsError(
+        'failed-precondition',
+        `You are already booked with ${toMember.firstName} ${toMember.lastName} for every session in this series.`,
+      );
+    }
+    target = toInvite;
 
     const targetSessionIdSet = new Set(target.map((ls) => ls.session.id));
     const pendingSnap = await tx.get(
