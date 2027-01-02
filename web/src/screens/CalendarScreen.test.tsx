@@ -23,6 +23,17 @@ vi.mock('../admin/useEffectiveMember', () => ({
   useEffectiveMember: () => useEffectiveMemberMock(),
 }));
 
+vi.mock('../invites/useInvites', () => ({
+  useInvites: () => ({
+    incoming: [],
+    outgoing: [],
+    resolved: [],
+    all: { incoming: [], outgoing: [], resolved: [] },
+    loading: false,
+    error: null,
+  }),
+}));
+
 vi.mock('../api', () => ({
   setBulkSoloStatus: (input: unknown) => setBulkSoloStatusMock(input),
 }));

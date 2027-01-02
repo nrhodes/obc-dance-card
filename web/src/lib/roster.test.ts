@@ -157,6 +157,11 @@ describe('describeOwnEntry', () => {
     expect(describeOwnEntry(entry, [])).toBe('You: confirmed with Bob Visitor (visitor)');
   });
 
+  it('says a partner booked before they joined has been asked to confirm', () => {
+    const entry = baseEntry({ status: 'confirmed', partner: { kind: 'visitor', visitorId: 'v1', displayName: 'Bob Visitor' } });
+    expect(describeOwnEntry(entry, [], true)).toBe("You: booked with Bob Visitor—they've joined and been asked to confirm");
+  });
+
   it('describes looking_for_partner and available', () => {
     expect(describeOwnEntry(baseEntry({ status: 'looking_for_partner' }), [])).toBe("You're looking for a partner.");
     expect(describeOwnEntry(baseEntry({ status: 'available' }), [])).toBe("You're marked as available.");

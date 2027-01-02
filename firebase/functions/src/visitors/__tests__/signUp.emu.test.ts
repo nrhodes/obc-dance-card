@@ -100,9 +100,12 @@ describe('signUpWithVisitor — session scope', () => {
     const prog = await makeProgramme({ dates: [sessionInFuture('monday', 3), sessionInFuture('monday', 4)] });
     const [s1, s2] = prog.sessionIds as [string, string];
 
-    // Occupy the second session directly so the series sign-up conflicts.
+    // Occupy the second session with someone else so the series sign-up conflicts.
+    const { visitor: other } = await createVisitorHandler(
+      fakeCallableRequest<CreateVisitorInput>({ displayName: 'Other Visitor' }, { uid: a }),
+    );
     await signUpWithVisitorHandler(
-      fakeCallableRequest<SignUpWithVisitorInput>({ scope: 'session', year: prog.year, sessionId: s2, visitorId: visitor.id }, { uid: a }),
+      fakeCallableRequest<SignUpWithVisitorInput>({ scope: 'session', year: prog.year, sessionId: s2, visitorId: other.id }, { uid: a }),
     );
 
     await expect(
@@ -141,6 +144,40 @@ describe('signUpWithVisitor — series scope', () => {
     for (const sid of prog.sessionIds) {
       await assertSessionPairingValid(sid);
     }
+  });
+
+  it('books only the sessions not already booked with the same visitor', async () => {
+    const a = await makeMember('signup-series-fill-a@example.org');
+    const { visitor } = await createVisitorHandler(
+      fakeCallableRequest<CreateVisitorInput>({ displayName: 'Fill Visitor' }, { uid: a }),
+    );
+    const prog = await makeProgramme({
+      dates: [sessionInFuture('monday', 3), sessionInFuture('monday', 4), sessionInFuture('monday', 5)],
+    });
+    const [s1, s2, s3] = prog.sessionIds as [string, string, string];
+    const first = await signUpWithVisitorHandler(
+      fakeCallableRequest<SignUpWithVisitorInput>({ scope: 'session', year: prog.year, sessionId: s2, visitorId: visitor.id }, { uid: a }),
+    );
+    const series = fakeCallableRequest<SignUpWithVisitorInput>(
+      { scope: 'series', year: prog.year, seriesId: prog.seriesId, visitorId: visitor.id },
+      { uid: a },
+    );
+
+    const result = await signUpWithVisitorHandler(series);
+
+    expect(result.entries.map((e) => e.sessionId).sort()).toEqual([s1, s3].sort());
+    // The booking that was already there is left exactly as it was.
+    const kept = (await db.doc(cp.entry(first.entries[0]!.id)).get()).data();
+    expect(kept!.pairingId).toBe(first.entries[0]!.pairingId);
+    for (const sid of prog.sessionIds) {
+      await assertSessionPairingValid(sid);
+    }
+
+    // Asking again, with nothing left to book, says so.
+    await expect(signUpWithVisitorHandler(series)).rejects.toMatchObject({
+      code: 'failed-precondition',
+      message: 'You are already booked with Fill Visitor for every session in this series.',
+    });
   });
 });
 

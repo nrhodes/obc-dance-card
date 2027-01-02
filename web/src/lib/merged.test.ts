@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Entry, Series, Session, WeekdayProgramme } from '@obc/shared';
+import type { Entry, Invite, Series, Session, WeekdayProgramme } from '@obc/shared';
 import {
   combineDayStatus,
   describeDayArrangements,
@@ -11,6 +11,7 @@ import {
   mergePastRows,
   mergeYearOverview,
   sessionKey,
+  withOutgoingInvites,
   type ClubSlice,
 } from './merged';
 
@@ -250,6 +251,28 @@ describe('describeDayArrangements (a day cell’s hover text)', () => {
 
   it('says who a one-club member is playing with, with no club named', () => {
     expect(describeDayArrangements(cellOn([club('a', { entries: [entry({})] })]), null)).toBe('with Pat Partner');
+  });
+
+  it('says a partner booked before they joined is yet to confirm, in the day cell and on the card', () => {
+    const booking = entry({ partner: { kind: 'visitor', visitorId: 'v1', displayName: 'Pat Partner' } });
+    const request: Invite = {
+      id: 'i1', scope: 'session', year: 2099, sessionIds: [booking.sessionId], seriesId: null, teamId: null,
+      fromMemberId: booking.memberId, toMemberId: 'new-member', status: 'pending', createdBy: booking.memberId,
+      expiresAt: '2099-01-12T00:00:00.000Z', replacesVisitorId: 'v1', createdAt: '', updatedAt: '',
+    };
+    // The request belongs to club a; club b's identical booking is an ordinary visitor's.
+    const slices = withOutgoingInvites(
+      [club('a', { entries: [booking] }), club('b', { entries: [booking] })],
+      [{ clubId: 'a', invite: request }],
+    );
+    expect(describeDayArrangements(cellOn(slices), shortName)).toBe(
+      'Orewa: with Pat Partner—waiting for them to confirm; Test: with Pat Partner (visitor)',
+    );
+    const rows = mergeCardGroups(slices, findClashes(slices)).flatMap((wd) => wd.groups.flatMap((g) => g.rows));
+    expect(rows.map((r) => [r.clubId, r.statusText])).toEqual([
+      ['a', 'with Pat Partner—waiting for them to confirm'],
+      ['b', 'with Pat Partner (visitor)'],
+    ]);
   });
 
   it('names the club for each arrangement when several clubs are in view', () => {

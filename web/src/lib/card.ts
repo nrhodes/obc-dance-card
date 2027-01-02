@@ -10,7 +10,8 @@
  * screen is already the signed-in member's own, so the status text alone
  * ("with X", "Looking for a partner", …) reads naturally.
  */
-import { ACTIVE_ENTRY_STATUSES, WEEKDAYS, type Entry, type Series, type Session, type Team, type Weekday, type WeekdayProgramme } from '@obc/shared';
+import { ACTIVE_ENTRY_STATUSES, WEEKDAYS, type Entry, type Invite, type Series, type Session, type Team, type Weekday, type WeekdayProgramme } from '@obc/shared';
+import { awaitsJoinerConfirmation } from './sessionInvite';
 
 const ACTIVE = new Set<string>(ACTIVE_ENTRY_STATUSES as readonly string[]);
 
@@ -40,7 +41,7 @@ export function isActiveCardEntry(entry: Entry): boolean {
  * `"with John Smith — you're covered by Amy Lee"`, `"Looking for a
  * partner"`, `"Available"`, or a team's name.
  */
-export function describeCardStatus(entry: Entry, teams: Team[] = []): string {
+export function describeCardStatus(entry: Entry, teams: Team[] = [], awaitingConfirmation = false): string {
   if (entry.teamId) {
     const team = teams.find((t) => t.id === entry.teamId);
     return team ? team.name : 'On a team';
@@ -49,6 +50,8 @@ export function describeCardStatus(entry: Entry, teams: Team[] = []): string {
   if (entry.status === 'available') return 'Available';
   if (entry.status === 'confirmed' && entry.partner) {
     let text = `with ${entry.partner.displayName}`;
+    // Booked before they joined, and not confirmed by them yet (`awaitsJoinerConfirmation`).
+    if (awaitingConfirmation) return `${text}—waiting for them to confirm`;
     if (entry.partner.kind === 'visitor') text += ' (visitor)';
     if (entry.partnerSubstitute) {
       text += `—sub: ${entry.partnerSubstitute.displayName} for ${entry.partner.displayName}`;
@@ -98,12 +101,18 @@ export interface CardWeekdayGroup {
   groups: CardGroup[];
 }
 
-function toRow(entry: Entry, sessions: Tagged<Session>[], series: Tagged<Series>[], teams: Team[]): CardRow {
+function toRow(
+  entry: Entry,
+  sessions: Tagged<Session>[],
+  series: Tagged<Series>[],
+  teams: Team[],
+  outgoing: Invite[] = [],
+): CardRow {
   return {
     entry,
     title: cardSessionTitle(entry, sessions, series),
     date: entry.date,
-    statusText: describeCardStatus(entry, teams),
+    statusText: describeCardStatus(entry, teams, awaitsJoinerConfirmation(outgoing, entry)),
     isTeam: entry.teamId != null,
   };
 }
@@ -120,6 +129,8 @@ export function groupCardEntries(
   series: Tagged<Series>[],
   weekdays: Tagged<WeekdayProgramme>[],
   teams: Team[] = [],
+  /** The member's own pending invites, so a booking awaiting a new member's confirmation says so. */
+  outgoing: Invite[] = [],
 ): CardWeekdayGroup[] {
   const active = entries.filter(isActiveCardEntry);
   const byWeekday = new Map<Weekday, Entry[]>();
@@ -154,7 +165,7 @@ export function groupCardEntries(
         ? series.find((s) => s.id === first.seriesId && (s.year == null || s.year === entryYear(first)))
         : undefined;
       const title = seriesDoc ? seriesDoc.name : cardSessionTitle(first, sessions, series);
-      groups.push({ key, title, rows: sorted.map((e) => toRow(e, sessions, series, teams)) });
+      groups.push({ key, title, rows: sorted.map((e) => toRow(e, sessions, series, teams, outgoing)) });
     }
     groups.sort((a, b) => (a.rows[0]?.date ?? '').localeCompare(b.rows[0]?.date ?? ''));
 

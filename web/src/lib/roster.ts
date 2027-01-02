@@ -133,8 +133,12 @@ export function noticeboardLabels(format: SeriesFormat | undefined): { lfp: stri
   return { lfp: 'Looking for a partner', available: 'Available' };
 }
 
-/** One-line summary of the signed-in member's own entry, for the "You: ..." banner. */
-export function describeOwnEntry(entry: Entry, teams: Team[]): string | null {
+/**
+ * One-line summary of the signed-in member's own entry, for the "You: ..." banner.
+ * `awaitingConfirmation`: the partner was booked before they joined and has
+ * not confirmed yet (`awaitsJoinerConfirmation`).
+ */
+export function describeOwnEntry(entry: Entry, teams: Team[], awaitingConfirmation = false): string | null {
   if (entry.status === 'cancelled') return null;
   if (entry.teamId) {
     const team = teams.find((t) => t.id === entry.teamId);
@@ -143,6 +147,9 @@ export function describeOwnEntry(entry: Entry, teams: Team[]): string | null {
   if (entry.status === 'confirmed' && entry.partner) {
     if (entry.partnerSubstitute) {
       return `You: confirmed with ${entry.partner.displayName} (sub this week: ${entry.partnerSubstitute.displayName})`;
+    }
+    if (awaitingConfirmation) {
+      return `You: booked with ${entry.partner.displayName}—they've joined and been asked to confirm`;
     }
     return `You: confirmed with ${entry.partner.displayName}${entry.partner.kind === 'visitor' ? ' (visitor)' : ''}`;
   }

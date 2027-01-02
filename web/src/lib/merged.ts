@@ -8,8 +8,9 @@
  * within a club, so the clubs' sessions are never pooled — and the results
  * are then laid side by side, each item carrying its `clubId`.
  */
-import { WEEKDAYS, type ClubId, type Entry, type IsoDate, type Series, type Session, type Team, type Weekday, type WeekdayProgramme } from '@obc/shared';
+import { WEEKDAYS, type ClubId, type Entry, type Invite, type IsoDate, type Series, type Session, type Team, type Weekday, type WeekdayProgramme } from '@obc/shared';
 import { buildPastRows, describeCardStatus, groupCardEntries, type CardRow } from './card';
+import { awaitsJoinerConfirmation } from './sessionInvite';
 import {
   buildAgenda,
   buildMonthGrid,
@@ -30,6 +31,23 @@ export interface ClubSlice {
   sessions: ReadonlyArray<Session & { year?: number }>;
   entries: readonly Entry[];
   teams: readonly Team[];
+  /**
+   * The signed-in person's own pending invites at this club, when known. They
+   * tell a booking made with someone before they joined, and not yet
+   * confirmed by them, from an ordinary visitor booking (plan §21 B15.1).
+   */
+  outgoingInvites?: readonly Invite[];
+}
+
+/** Each club's slice with the person's pending invites at that club attached. */
+export function withOutgoingInvites<T extends ClubSlice>(
+  slices: readonly T[],
+  outgoing: ReadonlyArray<{ clubId: ClubId; invite: Invite }>,
+): T[] {
+  return slices.map((slice) => ({
+    ...slice,
+    outgoingInvites: outgoing.filter((i) => i.clubId === slice.clubId).map((i) => i.invite),
+  }));
 }
 
 /* --------------------------------- clashes -------------------------------- */
@@ -141,7 +159,7 @@ export interface MergedWeekdayGroup {
 export function mergeCardGroups(slices: readonly ClubSlice[], clashes: Clashes): MergedWeekdayGroup[] {
   const perClub = slices.map((slice) => ({
     slice,
-    weekdays: groupCardEntries([...slice.entries], [...slice.sessions], [...slice.series], [...slice.weekdays], [...slice.teams]),
+    weekdays: groupCardEntries([...slice.entries], [...slice.sessions], [...slice.series], [...slice.weekdays], [...slice.teams], [...(slice.outgoingInvites ?? [])]),
   }));
 
   const result: MergedWeekdayGroup[] = [];
@@ -257,7 +275,7 @@ function arrangementFor(slice: ClubSlice, session: Session): string | undefined 
   if (!entry) return undefined;
   const seeking = entry.status === 'looking_for_partner' || entry.status === 'available';
   if (!isBookedEntry(entry) && !seeking) return undefined;
-  return describeCardStatus(entry, [...slice.teams]);
+  return describeCardStatus(entry, [...slice.teams], awaitsJoinerConfirmation([...(slice.outgoingInvites ?? [])], entry));
 }
 
 function mergeCells(cells: Array<{ slice: ClubSlice; cell: MonthDayCell }>, clashes: Clashes): MergedDayCell {

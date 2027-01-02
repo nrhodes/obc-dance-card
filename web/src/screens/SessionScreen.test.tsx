@@ -388,6 +388,30 @@ describe('SessionScreen', () => {
     expect(screen.getAllByText(/\(visitor\)/).length).toBeGreaterThan(0);
   });
 
+  it('says a partner booked before they joined has been asked to confirm, instead of "(visitor)"', () => {
+    setProgramme([session()]);
+    entriesFixture = [
+      entry({ id: 'e-a', memberId: 'member-a', pairingId: 'p-visitor', partner: { kind: 'visitor', visitorId: 'v1', displayName: 'Bob Visitor' } }),
+    ];
+    useInvitesMock.mockReturnValue({
+      incoming: [],
+      outgoing: [
+        {
+          id: 'inv-1', scope: 'session' as const, year: 2027,
+          sessionIds: ['monday-marion-taylor-pairs-2027-01-11'], seriesId: null,
+          teamId: null, fromMemberId: 'member-a', toMemberId: 'member-b', status: 'pending',
+          createdBy: 'member-a', expiresAt: '2099-01-01T00:00:00.000Z', replacesVisitorId: 'v1',
+          createdAt: 'now', updatedAt: 'now',
+        } as Invite,
+      ],
+      resolved: [], error: null,
+    });
+    renderAt('/session/2027/monday-marion-taylor-pairs-2027-01-11', <SessionScreen />);
+    expect(screen.getByText("You: booked with Bob Visitor—they've joined and been asked to confirm")).toBeTruthy();
+    expect(screen.getByText(/Bob Visitor \(waiting to confirm\)/)).toBeTruthy();
+    expect(screen.queryByText(/\(visitor\)/)).toBeNull();
+  });
+
   it('shows a substitution annotation', () => {
     setProgramme([session()]);
     entriesFixture = [

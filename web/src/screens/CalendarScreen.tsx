@@ -19,6 +19,7 @@ import type { AppError } from '../firebase';
 import { useEffectiveMember } from '../admin/useEffectiveMember';
 import { useClubs } from '../club/useClub';
 import { useMergedClubs } from '../club/merged/useMergedClubs';
+import { useInvites } from '../invites/useInvites';
 import { sessionPath } from '../club/sessionPath';
 import type { ClubChoice } from '../club/ClubContext';
 import { setBulkSoloStatus } from '../api';
@@ -31,6 +32,7 @@ import {
   mergeMonthGrid,
   mergeYearOverview,
   slicesShowWeekend,
+  withOutgoingInvites,
   describeDayArrangements,
   type MergedDayCell,
   type MergedSeriesKeyEntry,
@@ -103,7 +105,11 @@ export function CalendarScreen() {
   const navigate = useNavigate();
   // Plan §21 B14.6: the calendar merges every club the person has chosen to
   // show. For a one-club person that is their club alone, as before.
-  const { clubs, current, multi, canFilter, loading, error: dataError, labelOf } = useMergedClubs();
+  const { clubs: mergedClubs, current, multi, canFilter, loading, error: dataError, labelOf } = useMergedClubs();
+  // So a day booked with someone before they joined says "waiting for them
+  // to confirm" rather than "(visitor)" (plan §21 B15.1).
+  const { all: allInvites } = useInvites();
+  const clubs = useMemo(() => withOutgoingInvites(mergedClubs, allInvites.outgoing), [mergedClubs, allInvites.outgoing]);
   const { currentClubId } = useClubs();
   const { onBehalfOfMemberId, actingAsName } = useEffectiveMember();
   /** Every year any shown club has published, newest first. */

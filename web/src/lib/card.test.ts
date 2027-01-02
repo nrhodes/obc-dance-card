@@ -85,6 +85,11 @@ describe('describeCardStatus', () => {
     expect(describeCardStatus(entry)).toBe('with Bob Visitor (visitor)');
   });
 
+  it('says a partner booked before they joined is yet to confirm', () => {
+    const entry = baseEntry({ partner: { kind: 'visitor', visitorId: 'v1', displayName: 'Bob Visitor' } });
+    expect(describeCardStatus(entry, [], true)).toBe('with Bob Visitor—waiting for them to confirm');
+  });
+
   it('shows "sub: X for partner" when my partner has a substitute this week', () => {
     const entry = baseEntry({
       partner: { kind: 'member', memberId: 'member-b', displayName: 'John Smith' },
