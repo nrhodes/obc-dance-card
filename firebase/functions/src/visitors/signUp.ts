@@ -28,6 +28,7 @@ import { clubEmail } from '../email/clubSender.js';
 import { visitorCourtesyEmail } from '../email/templates/visitorCourtesy.js';
 import { parseInput } from '../lib/parseInput.js';
 import { createNotification } from '../notifications/create.js';
+import { standsWithVisitor } from './promotion.js';
 import { assertForceAllowed, assertSessionOpen, entryId, isFree, loadSession, readEntry, type LoadedSession } from '../entries/lib.js';
 
 const MAX_LISTED_CONFLICTS = 10;
@@ -81,10 +82,17 @@ export async function signUpWithVisitorHandler(
       assertSessionOpen(ls.session, ls.weekday, ls.programme, { force: input.force });
     }
 
+    // A series sign-up fills in around what is already booked with this same
+    // visitor: someone who booked two sessions one at a time and then asks
+    // for the whole series gets the rest, not a refusal. Any other
+    // commitment on one of the dates still refuses the whole request.
     const conflictDates: string[] = [];
+    const toBook: LoadedSession[] = [];
     for (const ls of target) {
       const existing = await readEntry(cp, tx, ls.session.id, actor.memberId);
-      if (!isFree(existing)) conflictDates.push(ls.session.date);
+      if (isFree(existing)) toBook.push(ls);
+      else if (input.scope === 'series' && standsWithVisitor(existing, visitor.id)) continue;
+      else conflictDates.push(ls.session.date);
     }
     if (conflictDates.length > 0) {
       throw new HttpsError(
@@ -92,6 +100,13 @@ export async function signUpWithVisitorHandler(
         `Already committed on: ${conflictDates.slice(0, MAX_LISTED_CONFLICTS).join(', ')}.`,
       );
     }
+    if (toBook.length === 0) {
+      throw new HttpsError(
+        'failed-precondition',
+        `You are already booked with ${visitor.displayName} for every session in this series.`,
+      );
+    }
+    target = toBook;
 
     const now = new Date().toISOString();
     const written: Entry[] = [];
