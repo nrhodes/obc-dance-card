@@ -29,7 +29,7 @@
   },
   "devDependencies": {
     "eslint": "^10.17.0",
-    "firebase-tools": "^15.38.1",
+    "firebase-tools": "^16.0.1",
     "prettier": "^3.10.3",
     "typescript": "^5.7.2",
     "typescript-eslint": "^8.77.0"
