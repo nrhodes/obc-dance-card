@@ -33,6 +33,16 @@ vi.mock('../admin/useEffectiveMember', () => ({
   }),
 }));
 vi.mock('../firebase', () => ({ db: {} }));
+vi.mock('../invites/useInvites', () => ({
+  useInvites: () => ({
+    incoming: [],
+    outgoing: [],
+    resolved: [],
+    all: { incoming: [], outgoing: [], resolved: [] },
+    loading: false,
+    error: null,
+  }),
+}));
 const setBulkSoloStatusMock = vi.fn();
 vi.mock('../api', () => ({ setBulkSoloStatus: (...args: unknown[]) => setBulkSoloStatusMock(...args) }));
 vi.mock('@obc/shared', async (importOriginal) => ({

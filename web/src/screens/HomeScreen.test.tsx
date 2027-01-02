@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { describe, expect, it, vi } from 'vitest';
-import type { Entry, Member, Programme, Series, Session, Team, WeekdayProgramme } from '@obc/shared';
+import { DEFAULT_CLUB_ID, type Entry, type Invite, type Member, type Programme, type Series, type Session, type Team, type WeekdayProgramme } from '@obc/shared';
 import type { ProgrammeContextValue, ProgrammeYearData } from '../programme/ProgrammeContext';
 import { HomeScreen } from './HomeScreen';
 
@@ -31,6 +31,18 @@ vi.mock('../admin/useEffectiveMember', () => ({
 }));
 
 vi.mock('../firebase', () => ({ db: {} }));
+
+let outgoingFixture: Array<{ clubId: string; invite: Invite }> = [];
+vi.mock('../invites/useInvites', () => ({
+  useInvites: () => ({
+    incoming: [],
+    outgoing: [],
+    resolved: [],
+    all: { incoming: [], outgoing: outgoingFixture, resolved: [] },
+    loading: false,
+    error: null,
+  }),
+}));
 
 interface FakeQuery {
   collectionPath: string;
@@ -196,6 +208,32 @@ describe('HomeScreen (My Dance Card)', () => {
     expect(screen.getByRole('link', { name: /with John Smith/ }).getAttribute('href')).toBe(
       '/session/2099/monday-marion-taylor-pairs-2099-01-12',
     );
+  });
+
+  it('says a booking made before the partner joined is waiting for them to confirm', () => {
+    useAuthMock.mockReturnValue({ member: member() });
+    setProgramme();
+    entriesFixture = [
+      entry({ status: 'confirmed', partner: { kind: 'visitor', visitorId: 'v1', displayName: 'Pat Partner' } }),
+    ];
+    teamsFixture = [];
+    outgoingFixture = [
+      {
+        clubId: DEFAULT_CLUB_ID,
+        invite: {
+          id: 'inv-1', scope: 'session', year: 2099, sessionIds: ['monday-marion-taylor-pairs-2099-01-12'],
+          seriesId: null, teamId: null, fromMemberId: 'member-a', toMemberId: 'member-b', status: 'pending',
+          createdBy: 'member-a', expiresAt: '2099-01-12T00:00:00.000Z', replacesVisitorId: 'v1',
+          createdAt: '', updatedAt: '',
+        },
+      },
+    ];
+    try {
+      renderScreen();
+      expect(screen.getByRole('link', { name: /with Pat Partner—waiting for them to confirm/ })).toBeTruthy();
+    } finally {
+      outgoingFixture = [];
+    }
   });
 
   it('keeps the past section collapsed until toggled', async () => {

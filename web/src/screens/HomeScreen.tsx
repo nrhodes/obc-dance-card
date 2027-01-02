@@ -12,7 +12,8 @@ import { todayNZ, type Entry } from '@obc/shared';
 import { useAuth } from '../auth/useAuth';
 import { useEffectiveMember } from '../admin/useEffectiveMember';
 import { formatDateNZ } from '../lib/format';
-import { findClashes, mergeCardGroups, mergePastRows, type ClubSlice, type MergedCardRow } from '../lib/merged';
+import { useInvites } from '../invites/useInvites';
+import { findClashes, mergeCardGroups, mergePastRows, withOutgoingInvites, type ClubSlice, type MergedCardRow } from '../lib/merged';
 import { SubscriptionError } from '../components/SubscriptionError';
 import { ClubBadge } from '../components/ClubBadge';
 import { ClubFilter } from '../components/ClubFilter';
@@ -40,9 +41,17 @@ export function HomeScreen() {
   const { currentClubId } = useClubs();
   // Team names for the current club's entries; the other clubs bring their own.
   const currentTeams = useEntryTeams(useClub(), current.entries, member?.cohort);
+  // A booking made with someone before they joined reads "waiting for them
+  // to confirm" until they answer (plan §21 B15.1). These are the signed-in
+  // person's own requests, so an admin acting for someone else sees none.
+  const { all: allInvites } = useInvites();
   const clubs = useMemo(
-    () => mergedClubs.map((c) => (c.clubId === currentClubId ? { ...c, teams: currentTeams } : c)),
-    [mergedClubs, currentClubId, currentTeams],
+    () =>
+      withOutgoingInvites(
+        mergedClubs.map((c) => (c.clubId === currentClubId ? { ...c, teams: currentTeams } : c)),
+        allInvites.outgoing,
+      ),
+    [mergedClubs, currentClubId, currentTeams, allInvites.outgoing],
   );
 
   const [pastOpen, setPastOpen] = useState(false);

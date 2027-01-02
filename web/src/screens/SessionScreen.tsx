@@ -24,7 +24,7 @@ import { buildSessionRoster, describeOwnEntry, noticeboardLabels, teamMemberName
 import { buildTeamSessionView } from '../lib/team';
 import { deriveSessionActions, describeCancelConsequence, type OwnEntryActionState } from '../lib/sessionActions';
 import { filterPickableMembers } from '../lib/memberPicker';
-import { findPendingInvite } from '../lib/sessionInvite';
+import { awaitsJoinerConfirmation, findPendingInvite } from '../lib/sessionInvite';
 import { mapActionError } from '../lib/actionErrors';
 import { SubscriptionError } from '../components/SubscriptionError';
 import {
@@ -211,7 +211,9 @@ export function SessionScreen() {
   const pendingOutgoing = !onBehalfOfMemberId && session ? findPendingInvite(outgoingInvites, session.id) : null;
   const pendingIncoming = !onBehalfOfMemberId && session ? findPendingInvite(incomingInvites, session.id) : null;
   const hasPendingInvite = !ownEntry && (pendingOutgoing !== null || pendingIncoming !== null);
-  const ownSummary = ownEntry ? describeOwnEntry(ownEntry, seriesTeams) : null;
+  // Booked with someone before they joined, who has not confirmed it yet.
+  const ownAwaitingConfirmation = !!ownEntry && awaitsJoinerConfirmation(outgoingInvites, ownEntry);
+  const ownSummary = ownEntry ? describeOwnEntry(ownEntry, seriesTeams, ownAwaitingConfirmation) : null;
 
   const roster = buildSessionRoster(entries, nameOf);
   const labels = noticeboardLabels(seriesDoc?.format);
@@ -604,7 +606,8 @@ export function SessionScreen() {
             {roster.pairs.map((pair) => (
               <li key={pair.pairingId}>
                 {pair.aName} &amp; {pair.bName}
-                {pair.isVisitor && ' (visitor)'}
+                {pair.isVisitor &&
+                  (ownAwaitingConfirmation && pair.aMemberId === ownEntry?.memberId ? ' (waiting to confirm)' : ' (visitor)')}
                 {pair.substitute && ` (sub: ${pair.substitute.name} for ${pair.substitute.coveredName})`}
               </li>
             ))}
