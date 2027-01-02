@@ -511,7 +511,7 @@ npm run seed -w @obc/functions         # sample data
 npm run dev -w web
 ```
 
-Java 11+ must be on PATH for the emulator suite (`mise use -g java@temurin-21`
+Java 25+ must be on PATH for the emulator suite (`mise use -g java@temurin-25`
 or the distro package).
 
 ## Cost watch
