@@ -11,7 +11,7 @@ deployed callables.
 ## Requirements
 
 - Xcode 16+ (developed against Xcode 26), iOS 17+ deployment target
-- Java 21 and Node 22 — only for running the Firebase emulator to develop
+- Java 25 and Node 22 — only for running the Firebase emulator to develop
   against (see `.mise.toml` at the repo root)
 
 Dependencies come from SwiftPM (`firebase-ios-sdk` 12.x: Auth, Firestore,

@@ -71,7 +71,7 @@ claims to keep in sync. Emails, phones, and device tokens live in
 ## Prerequisites
 
 - Node.js 22 (see `.mise.toml`)
-- Java 21 (JRE) — required by the Firebase Emulator Suite (see `.mise.toml`)
+- Java 25 (JRE) — required by the Firebase Emulator Suite (see `.mise.toml`)
 - A Firebase project on the **Blaze** plan (Cloud Functions and the auth blocking
   function require it; usage stays within the free tier at club scale — see the plan)
 
