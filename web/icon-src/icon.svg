@@ -1,47 +1,32 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
   <!--
-    OBC Dance Card app icon — a clean redraw of the club's mark from
-    orewabridgeclub.org: three fanned playing cards spelling O, B, C
-    (diamond, spade, heart pips). Source of truth for every rendered size;
-    regenerate with web/icon-src/render.sh.
+    Bridge Programme app icon — the four suits, so it belongs to no one club
+    (plan §21 B14.8 stage 3). Source of truth for every rendered size: PWA
+    manifest icons, favicon, apple-touch-icon and the iOS AppIcon. Regenerate
+    with web/icon-src/render.sh.
   -->
   <defs>
-    <clipPath id="squircle">
-      <rect x="0" y="0" width="1024" height="1024" rx="0"/>
-    </clipPath>
-    <g id="card">
-      <rect x="-150" y="-210" width="300" height="420" rx="34"
-            fill="#ffffff" stroke="#20262b" stroke-width="7"/>
+    <!-- Each pip is drawn in a ±70 box, tip to stem. -->
+    <path id="spade" d="M 0 -68 C 12 -50 64 -22 64 14 C 64 46 28 58 6 42 C 9 54 15 62 24 70 L -24 70 C -15 62 -9 54 -6 42 C -28 58 -64 46 -64 14 C -64 -22 -12 -50 0 -68 Z"/>
+    <path id="heart" d="M 0 -30 C 0 -66 66 -66 66 -18 C 66 18 14 44 0 66 C -14 44 -66 18 -66 -18 C -66 -66 0 -66 0 -30 Z"/>
+    <path id="diamond" d="M 0 -70 L 52 0 L 0 70 L -52 0 Z" stroke-linejoin="round" stroke-width="10"/>
+    <g id="club">
+      <circle cx="0" cy="-36" r="30"/>
+      <circle cx="-32" cy="12" r="30"/>
+      <circle cx="32" cy="12" r="30"/>
+      <circle cx="0" cy="-2" r="20"/>
+      <path d="M -6 18 C -3 40 -10 56 -24 70 L 24 70 C 10 56 3 40 6 18 Z"/>
     </g>
   </defs>
 
   <!-- Ground: the app's navy (matches the PWA theme colour). -->
   <rect width="1024" height="1024" fill="#1b3a57"/>
-  <!-- Subtle baize-green table arc at the base, a nod to the game. -->
+  <!-- Baize-green table arc at the base, a nod to the game. -->
   <ellipse cx="512" cy="1210" rx="800" ry="330" fill="#1f6b4e"/>
 
-  <!-- Fan pivots near the bottom centre; left and right cards tuck behind. -->
-  <!-- O card (red diamond) -->
-  <g transform="translate(272 492) rotate(-26)">
-    <use href="#card"/>
-    <text y="66" font-family="DejaVu Sans, Arial, sans-serif" font-weight="bold"
-          font-size="190" text-anchor="middle" fill="#20262b" x="-24">O</text>
-    <path d="M -100 -172 l 26 34 l -26 34 l -26 -34 z" fill="#c2202a"/>
-  </g>
-
-  <!-- C card (red heart) -->
-  <g transform="translate(752 492) rotate(26)">
-    <use href="#card"/>
-    <text y="66" font-family="DejaVu Sans, Arial, sans-serif" font-weight="bold"
-          font-size="190" text-anchor="middle" fill="#20262b" x="24">C</text>
-    <path d="M 96 -150 c -12 -22 -44 -18 -44 7 c 0 17 20 32 44 51 c 24 -19 44 -34 44 -51 c 0 -25 -32 -29 -44 -7 z" fill="#c2202a"/>
-  </g>
-
-  <!-- B card (black spade) on top -->
-  <g transform="translate(512 430)">
-    <use href="#card"/>
-    <text x="0" y="66" font-family="DejaVu Sans, Arial, sans-serif" font-weight="bold"
-          font-size="190" text-anchor="middle" fill="#20262b">B</text>
-    <g transform="translate(-100 -138)"><path d="M 0 -34 C 12 -18 30 -6 30 8 C 30 22 12 26 2 16 C 4 26 8 31 14 35 L -14 35 C -8 31 -4 26 -2 16 C -12 26 -30 22 -30 8 C -30 -6 -12 -18 0 -34 Z" fill="#20262b"/></g>
-  </g>
+  <!-- Four pips in a square; black suits in white, red suits in the card red. -->
+  <use href="#spade"   transform="translate(372 332) scale(1.85)" fill="#ffffff"/>
+  <use href="#heart"   transform="translate(652 336) scale(1.85)" fill="#d9303a"/>
+  <use href="#diamond" transform="translate(372 616) scale(1.85)" fill="#d9303a" stroke="#d9303a"/>
+  <use href="#club"    transform="translate(652 612) scale(1.85)" fill="#ffffff"/>
 </svg>
