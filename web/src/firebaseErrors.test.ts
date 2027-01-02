@@ -7,11 +7,23 @@
  */
 import { createRequire } from 'node:module';
 import { dirname } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { FirebaseError } from 'firebase/app';
-import { toAppError } from './firebase';
+import type { AppError } from './firebase';
 
 const require = createRequire(import.meta.url);
+
+// `./firebase` initialises the SDK when it is imported, and Auth refuses to
+// start without an API key. CI has no `.env`, so give it a placeholder and
+// keep it off the emulators and App Check; nothing here talks to Firebase.
+let toAppError: (err: unknown) => AppError;
+beforeAll(async () => {
+  vi.stubEnv('VITE_FIREBASE_API_KEY', 'test-api-key');
+  vi.stubEnv('VITE_FIREBASE_PROJECT_ID', 'demo-obc');
+  vi.stubEnv('VITE_FIREBASE_APPCHECK_SITE_KEY', '');
+  vi.stubEnv('VITE_USE_EMULATORS', 'false');
+  ({ toAppError } = await import('./firebase'));
+});
 
 describe('toAppError', () => {
   it('strips the functions/ prefix and keeps the message', () => {
