@@ -55,6 +55,7 @@ struct OBCDanceCardApp: App {
     @StateObject private var directory = MembersDirectoryStore()
     @StateObject private var invites = InvitesStore()
     @StateObject private var otherInvites = OtherClubsInvitesStore()
+    @StateObject private var otherClubs = OtherClubsDataStore()
     @StateObject private var notifications = NotificationsStore()
     @StateObject private var teams = TeamsStore()
     @StateObject private var visitors = VisitorsStore()
@@ -75,6 +76,7 @@ struct OBCDanceCardApp: App {
                 .environmentObject(directory)
                 .environmentObject(invites)
                 .environmentObject(otherInvites)
+                .environmentObject(otherClubs)
                 .environmentObject(notifications)
                 .environmentObject(teams)
                 .environmentObject(visitors)
@@ -96,6 +98,10 @@ struct OBCDanceCardApp: App {
                 .onChange(of: clubs.clubs.map(\.id)) { _, _ in
                     // Joined or left a club: its invites join or leave the inbox.
                     bindOtherClubsInvites(to: auth.memberId)
+                }
+                .onChange(of: clubs.shownClubIds) { _, _ in
+                    // "Clubs shown" changed: My card and Calendar read a different set.
+                    bindOtherClubsData(to: auth.memberId)
                 }
                 .onChange(of: clubs.currentClubId) { _, _ in
                     // Another club: nothing subscribed to the previous one
@@ -143,6 +149,15 @@ struct OBCDanceCardApp: App {
         )
     }
 
+    /// My card and Calendar merge the clubs the person has chosen to show;
+    /// this reads the ones that are not the club in view.
+    private func bindOtherClubsData(to memberId: String?) {
+        otherClubs.start(
+            uid: memberId,
+            clubIds: clubs.shownClubIds.filter { $0 != clubs.currentClubId }
+        )
+    }
+
     /// Programme, members and teams are club-wide; invites, notifications and
     /// visitors are per-member and must be torn down and rebuilt when the
     /// signed-in member changes (including to nil on sign-out) so one
@@ -161,6 +176,7 @@ struct OBCDanceCardApp: App {
         }
         invites.start(uid: memberId)
         bindOtherClubsInvites(to: memberId)
+        bindOtherClubsData(to: memberId)
         notifications.start(uid: memberId)
         visitors.start(uid: memberId)
         myEntries.start(uid: memberId)

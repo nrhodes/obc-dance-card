@@ -2183,8 +2183,18 @@ header switcher alone, with every screen scoped to the chosen club.
   The Invites inbox (built 2026-12-13) lists every club's invites as the web
   does: `OtherClubsInvitesStore` reads the clubs not in view, each row names
   its club for someone in several, and accept, decline and withdraw go to
-  the invite's own club. Still one club at a time, and web-only: the merged
-  My card and Calendar, and "Clubs shown".
+  the invite's own club. My card (built 2026-12-13) merges the clubs shown,
+  as the web does: `OtherClubsDataStore` reads each shown club that is not in
+  view with the ordinary single-club stores fixed to that club, `MergedLogic`
+  is the port of `web/src/lib/merged.ts` (clashes, groups, past rows),
+  "Clubs shown" is on the card and saved with `setHiddenClubs`, and a row at
+  another club makes that club current before opening its session. The
+  Calendar (built 2026-12-13) merges the same way in all three views: the
+  club's short name beside each session in the list and each line of the
+  month's series key, "Clash" in the list, "!" and a dashed outline on a
+  clashing day cell, the clash dates in a warning, and a Club picker in
+  "Set availability" when several clubs are in view. That completes B14.6
+  on iOS; only the `/c/{clubId}/…` addresses have no iOS counterpart.
 
 **Stage 5 — tidy-up.** Convert the review cohort into a demo club and delete
 `cohort`, its rules disjuncts and its per-callable checks (B14.2).

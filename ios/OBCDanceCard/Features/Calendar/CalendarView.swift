@@ -81,6 +81,8 @@ struct CalendarView: View {
     @EnvironmentObject private var programme: ProgrammeStore
     @EnvironmentObject private var myEntries: MyEntriesStore
     @EnvironmentObject private var router: Router
+    @EnvironmentObject private var clubs: ClubsModel
+    @EnvironmentObject private var otherClubs: OtherClubsDataStore
 
     @State private var mode: Mode = .list
     @State private var daysShown = listPageDays
@@ -94,11 +96,69 @@ struct CalendarView: View {
     private var today: String { NZDate.today() }
     private var currentYear: Int { Int(today.prefix(4)) ?? 0 }
     private var currentMonth: Int { Int(today.dropFirst(5).prefix(2)) ?? 1 }
-    private var years: [Int] { programme.years.sorted() }
+    /// Every year any club in view has published, so Month and Year can reach them all.
+    private var years: [Int] {
+        Set(programme.years + slices.flatMap { $0.sessions.map(\.year) }).sorted()
+    }
     private var minYear: Int { years.first ?? currentYear }
     private var maxYear: Int { years.last ?? currentYear }
     private var horizonEnd: String { "\(maxYear)-12-31" }
-    private var loading: Bool { programme.loading || myEntries.loading }
+    private var loading: Bool { programme.loading || myEntries.loading || waiting }
+
+    // MARK: The clubs in view (plan §21 B14.6)
+
+    /// The clubs being shown, in the person's club order. For a one-club
+    /// person that is the current club alone, exactly as before clubs existed.
+    private var shownIds: [ClubId] {
+        clubs.shownClubIds.isEmpty ? [clubs.currentClubId] : clubs.shownClubIds
+    }
+
+    private var currentSlice: ClubSlice {
+        ClubSlice(
+            clubId: clubs.currentClubId,
+            weekdays: programme.weekdays,
+            series: programme.series,
+            sessions: programme.sessions,
+            entries: myEntries.entries,
+            // Only wanted to name a team in a day cell's label; the Calendar
+            // does not read the current club's teams (nor does the web).
+            teams: []
+        )
+    }
+
+    private var slices: [ClubSlice] {
+        shownIds.compactMap { $0 == clubs.currentClubId ? currentSlice : otherClubs.slice($0) }
+    }
+
+    /// A shown club whose first data has not arrived yet.
+    private var waiting: Bool {
+        shownIds.contains { $0 != clubs.currentClubId && otherClubs.slice($0) == nil }
+    }
+
+    /// True when sessions need to say which club they are at.
+    private var multi: Bool { shownIds != [clubs.currentClubId] }
+
+    private var clashes: Clashes { MergedLogic.findClashes(slices) }
+
+    private func club(_ clubId: ClubId) -> ClubSummary {
+        clubs.clubs.first { $0.id == clubId } ?? ClubSummary(id: clubId, name: clubId, shortName: clubId)
+    }
+
+    /// A session at another club opens in that club: it becomes the club in view.
+    private func open(_ session: Session, at clubId: ClubId) {
+        if clubId != clubs.currentClubId {
+            router.popToRoots()
+            clubs.select(clubId)
+        }
+        router.openSession(year: session.year, sessionId: session.id, from: .calendar)
+    }
+
+    /// "Set availability…" acts on one club at a time (a club-scoped
+    /// callable). With several clubs in view the sheet asks which; otherwise
+    /// it is the one in view.
+    private var availabilityClubs: [SetAvailabilitySheet.ClubOption] {
+        slices.map { SetAvailabilitySheet.ClubOption(id: $0.clubId, name: club($0.clubId).name, sessions: $0.sessions, entries: $0.entries) }
+    }
 
     var body: some View {
         Group {
@@ -118,8 +178,10 @@ struct CalendarView: View {
         .onChange(of: programme.years) { _, _ in correctYears() }
         .sheet(isPresented: $showingBulk) {
             SetAvailabilitySheet(
-                sessions: programme.sessions,
-                entries: myEntries.entries,
+                clubs: availabilityClubs,
+                defaultClubId: clubs.currentClubId,
+                // The person belongs to several clubs but only one is in view: say which.
+                namesTheClub: clubs.clubs.count > 1,
                 defaultToDate: horizonEnd
             ) { notice in
                 bulkNotice = notice
@@ -148,6 +210,16 @@ struct CalendarView: View {
                 if let error = programme.error ?? myEntries.error {
                     Section { Text(error.message).foregroundStyle(.secondary) }
                 }
+                if clubs.clubs.count > 1 {
+                    Section { ClubsShownRow() }
+                }
+                if !clashes.dates.isEmpty {
+                    Section {
+                        Text("You are booked at two clubs at the same time on "
+                             + clashes.dates.sorted().map(Fmt.date).joined(separator: ", ") + ".")
+                            .foregroundStyle(.red)
+                    }
+                }
                 if let bulkNotice {
                     Section { Text(bulkNotice).foregroundStyle(.green) }
                 }
@@ -166,7 +238,7 @@ struct CalendarView: View {
     @ViewBuilder
     private var listSections: some View {
         let from = anchorDate ?? today
-        let agenda = Overview.buildAgenda(from: from, days: daysShown, sessions: programme.sessions, entries: myEntries.entries)
+        let agenda = MergedLogic.mergeAgenda(slices, from: from, days: daysShown, clashes: clashes)
         let lastShown = NZDate.addingDays(daysShown - 1, to: from)
 
         if let anchorDate {
@@ -183,13 +255,16 @@ struct CalendarView: View {
         }
         ForEach(agenda) { day in
             Section(Fmt.date(day.date)) {
-                ForEach(day.sessions) { item in
+                ForEach(day.sessions) { merged in
+                    let item = merged.item
                     Button {
-                        router.openSession(year: item.year, sessionId: item.session.id, from: .calendar)
+                        open(item.session, at: merged.clubId)
                     } label: {
                         HStack {
                             Text(item.session.title).layoutPriority(1)
+                            if multi { Badge(text: club(merged.clubId).shortName) }
                             Spacer()
+                            if merged.clash { ClashPill() }
                             StatusPill(meta: meta(for: item.status))
                         }
                         .contentShape(Rectangle())
@@ -209,7 +284,7 @@ struct CalendarView: View {
 
     @ViewBuilder
     private var monthSections: some View {
-        let grid = Overview.buildMonthGrid(year: viewYear, month: viewMonth, sessions: programme.sessions, entries: myEntries.entries, series: programme.series, today: today)
+        let grid = MergedLogic.mergeMonthGrid(slices, year: viewYear, month: viewMonth, today: today, clashes: clashes)
         Section {
             HStack {
                 Button { prevMonth() } label: { Label("Previous month", systemImage: "chevron.left").labelStyle(.iconOnly) }
@@ -224,7 +299,7 @@ struct CalendarView: View {
             }
             .buttonStyle(.bordered)
 
-            MonthGrid(weeks: grid.weeks, today: today, compact: false, onSelect: handleDayCell)
+            MonthGrid(weeks: grid.weeks, today: today, compact: false, clubShortName: clubShortName, onSelect: handleDayCell)
         }
         if !grid.seriesKey.isEmpty {
             // The web's "Series this month" key: one row per series with a
@@ -232,11 +307,12 @@ struct CalendarView: View {
             // dates — the sighted decode ring for the spine. Year view has
             // no equivalent (too dense); its cells' labels carry the name.
             Section("Series this month") {
-                ForEach(grid.seriesKey) { entry in
+                ForEach(grid.seriesKey) { keyed in
                     HStack(alignment: .center, spacing: 10) {
                         SeriesKeySwatch()
-                        Text("\(entry.name)—\(Self.keyDates(entry.dates))")
+                        Text("\(keyed.entry.name)—\(Self.keyDates(keyed.entry.dates))")
                             .font(.subheadline)
+                        if multi { Badge(text: club(keyed.clubId).shortName) }
                     }
                     .accessibilityElement(children: .combine)
                 }
@@ -266,7 +342,7 @@ struct CalendarView: View {
 
     @ViewBuilder
     private var yearSections: some View {
-        let overview = Overview.buildYearOverview(year: yearViewYear, sessions: programme.sessions, entries: myEntries.entries, series: programme.series, today: today)
+        let overview = MergedLogic.mergeYearOverview(slices, year: yearViewYear, today: today, clashes: clashes)
         Section {
             Picker("Year", selection: $yearViewYear) {
                 ForEach(years, id: \.self) { Text(String($0)).tag($0) }
@@ -289,7 +365,7 @@ struct CalendarView: View {
                         ForEach(row) { month in
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(monthNames[month.month - 1]).font(.subheadline.weight(.semibold))
-                                MonthGrid(weeks: month.weeks, today: today, compact: true, onSelect: handleDayCell)
+                                MonthGrid(weeks: month.weeks, today: today, compact: true, clubShortName: clubShortName, onSelect: handleDayCell)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                         }
@@ -303,12 +379,17 @@ struct CalendarView: View {
         Section("Legend") { Legend() }
     }
 
+    /// For a day cell's label: the club's short name, only when several clubs are in view.
+    private var clubShortName: ((ClubId) -> String)? {
+        multi ? { club($0).shortName } : nil
+    }
+
     /// A single-session day opens that session; a multi-session day (or any
     /// Year-view cell) jumps to List anchored at that date.
     private func handleDayCell(_ cell: Overview.MonthDayCell) {
         guard !cell.sessions.isEmpty else { return }
         if cell.sessions.count == 1, mode == .month, let session = cell.sessions.first {
-            router.openSession(year: session.year, sessionId: session.id, from: .calendar)
+            open(session, at: cell.clubSessions.first?.clubId ?? clubs.currentClubId)
             return
         }
         anchorDate = cell.date
@@ -335,10 +416,23 @@ private struct StatusPill: View {
     }
 }
 
+/// Booked at another club at an overlapping time.
+private struct ClashPill: View {
+    var body: some View {
+        Text("Clash")
+            .font(.caption.weight(.semibold))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 3)
+            .foregroundStyle(.white)
+            .background(Color.red, in: Capsule())
+    }
+}
+
 private struct MonthGrid: View {
     let weeks: [Overview.MonthWeek]
     let today: String
     let compact: Bool
+    let clubShortName: ((ClubId) -> String)?
     let onSelect: (Overview.MonthDayCell) -> Void
 
     /// The row gap doubles as the spine's canvas (web: 8px in both views):
@@ -366,7 +460,7 @@ private struct MonthGrid: View {
             ForEach(Array(weeks.enumerated()), id: \.offset) { _, week in
                 GridRow {
                     ForEach(Array(week.enumerated()), id: \.offset) { _, cell in
-                        DayCell(cell: cell, today: today, compact: compact, rowGap: spacing, onSelect: onSelect)
+                        DayCell(cell: cell, today: today, compact: compact, rowGap: spacing, clubShortName: clubShortName, onSelect: onSelect)
                     }
                 }
             }
@@ -380,6 +474,7 @@ private struct DayCell: View {
     let compact: Bool
     /// The grid's vertical spacing — exactly what the spine has to bridge.
     let rowGap: CGFloat
+    let clubShortName: ((ClubId) -> String)?
     let onSelect: (Overview.MonthDayCell) -> Void
 
     /// `start`/`middle` cells extend a spine down into the next week's cell.
@@ -392,11 +487,16 @@ private struct DayCell: View {
             let m = meta(for: cell.status)
             let isToday = cell.date == today
             let seriesSuffix = cell.seriesNames.isEmpty ? "" : "—\(cell.seriesNames.joined(separator: ", "))"
+            let clashSuffix = cell.clash ? "—booked at two clubs at once" : ""
+            // Who the member is playing with that day, and at which club when more than one is in view.
+            let arrangements = MergedLogic.describeDayArrangements(cell, clubShortName: clubShortName)
+            let arrangementSuffix = arrangements.isEmpty ? "" : "—\(arrangements)"
             Button { onSelect(cell) } label: {
                 VStack(spacing: 0) {
                     Text(String(cell.dayOfMonth)).font(compact ? .caption2 : .body)
                     if !compact {
-                        Text(m.glyph.isEmpty ? " " : m.glyph).font(.caption.bold())
+                        // A clash is flagged with "!" as well as the dashed outline — never colour or shape alone.
+                        Text(cell.clash ? "!" : (m.glyph.isEmpty ? " " : m.glyph)).font(.caption.bold())
                     }
                 }
                 .frame(maxWidth: .infinity, minHeight: compact ? 22 : 48)
@@ -405,6 +505,11 @@ private struct DayCell: View {
                 .overlay(
                     RoundedRectangle(cornerRadius: compact ? 3 : 6)
                         .strokeBorder(isToday ? Color.accentColor : .clear, lineWidth: 2)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: compact ? 3 : 6)
+                        .strokeBorder(cell.clash ? Color.red : .clear,
+                                      style: StrokeStyle(lineWidth: compact ? 1.5 : 2, dash: [4, 3]))
                 )
                 // The series spine (plan §21 "Calendar series visibility",
                 // the web's third design): a short, narrow, centred bar in the
@@ -433,7 +538,7 @@ private struct DayCell: View {
             }
             .buttonStyle(.plain)
             .disabled(cell.sessions.isEmpty)
-            .accessibilityLabel("\(Fmt.date(cell.date))\(isToday ? ", today" : "")—\(m.label)\(seriesSuffix)")
+            .accessibilityLabel("\(Fmt.date(cell.date))\(isToday ? ", today" : "")—\(m.label)\(clashSuffix)\(seriesSuffix)\(arrangementSuffix)")
         } else {
             Color.clear.frame(maxWidth: .infinity, minHeight: compact ? 22 : 48)
                 .accessibilityHidden(true)
@@ -468,10 +573,31 @@ private struct Legend: View {
 /// today, bookable, booked-never-touched) but not its lock check or 200-cap,
 /// so it says "about N". Copy is word-for-word with the web dialog.
 struct SetAvailabilitySheet: View {
-    let sessions: [Session]
-    let entries: [Entry]
+    /// One club the sheet can act on, with what the preview needs from it.
+    struct ClubOption: Identifiable {
+        var id: ClubId
+        var name: String
+        var sessions: [Session]
+        var entries: [Entry]
+    }
+
+    /// The clubs in view. With more than one, the sheet has a Club picker
+    /// (plan §21 B14.6); it acts on, and previews against, the chosen club.
+    let clubs: [ClubOption]
+    let defaultClubId: ClubId
+    /// The person belongs to several clubs: with only one in view the title names it.
+    let namesTheClub: Bool
     let defaultToDate: String
     let onDone: (String) -> Void
+
+    @State private var clubId: ClubId = ""
+
+    private var chosen: ClubOption? {
+        clubs.first { $0.id == clubId } ?? clubs.first { $0.id == defaultClubId } ?? clubs.first
+    }
+    private var sessions: [Session] { chosen?.sessions ?? [] }
+    private var entries: [Entry] { chosen?.entries ?? [] }
+    private var choosing: Bool { clubs.count > 1 }
 
     @Environment(\.dismiss) private var dismiss
     @State private var status: BulkAvailabilityStatus = .available
@@ -506,6 +632,14 @@ struct SetAvailabilitySheet: View {
             Form {
                 if let errorMessage {
                     Section { Text(errorMessage).foregroundStyle(.red) }
+                }
+                if choosing {
+                    Section {
+                        Picker("Club", selection: $clubId) {
+                            ForEach(clubs) { Text($0.name).tag($0.id) }
+                        }
+                        .disabled(busy)
+                    }
                 }
                 Section("Status") {
                     ForEach(Self.options, id: \.0) { value, label, blurb in
@@ -550,12 +684,15 @@ struct SetAvailabilitySheet: View {
                 }
             }
             .environment(\.timeZone, NZDate.timeZone)
-            .navigationTitle("Set availability")
+            .navigationTitle(namesTheClub && !choosing && chosen != nil
+                ? "Set availability for \(chosen?.name ?? "")"
+                : "Set availability")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(busy) }
             }
             .onAppear {
+                clubId = chosen?.id ?? defaultClubId
                 fromDate = Self.date(NZDate.today()) ?? Date()
                 toDate = Self.date(defaultToDate) ?? Date()
             }
@@ -577,11 +714,14 @@ struct SetAvailabilitySheet: View {
         busy = true
         errorMessage = nil
         do {
+            let target = chosen
             let result = try await Api.setBulkSoloStatus(
                 status: status, weekdays: Weekday.allCases.filter { weekdays.contains($0) },
-                fromDate: fromIso, toDate: toIso
+                fromDate: fromIso, toDate: toIso,
+                club: ClubPaths(clubId: target?.id ?? defaultClubId)
             )
-            var summary = "Marked \(Fmt.pluralised(result.updated, "session")) as \(statusLabel)."
+            let place = choosing ? " at \(target?.name ?? "")" : ""
+            var summary = "Marked \(Fmt.pluralised(result.updated, "session"))\(place) as \(statusLabel)."
             if !result.skipped.isEmpty {
                 summary += " Kept your bookings on: " + result.skipped.map { Fmt.date($0.date) }.joined(separator: ", ") + "."
             }
