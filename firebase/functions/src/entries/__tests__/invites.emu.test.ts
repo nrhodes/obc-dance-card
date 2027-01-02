@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type {
+  CreateVisitorInput,
+  SignUpWithVisitorInput,
   Invite,
   RespondToInviteInput,
   SendInviteInput,
@@ -20,6 +22,8 @@ import {
 } from '../../testing/fixtures.js';
 import { setSoloStatusHandler } from '../entries.js';
 import { cancelInviteHandler, respondToInviteHandler, sendInviteHandler } from '../invites.js';
+import { createVisitorHandler } from '../../visitors/visitors.js';
+import { signUpWithVisitorHandler } from '../../visitors/signUp.js';
 
 describe('sendInvite', () => {
   it('creates a pending invite and notifies the invitee', async () => {
@@ -158,6 +162,66 @@ describe('sendInvite', () => {
     expect(result.invite.sessionIds).toHaveLength(2);
     expect(result.invite.sessionIds).not.toContain(prog.sessionIds[0]);
     expect(result.invite.sessionIds).toEqual([prog.sessionIds[1], prog.sessionIds[2]]);
+  });
+
+  it('series scope fills in around sessions already booked with the same person before they joined', async () => {
+    const a = await makeMember('invite-series-fill-a@example.org');
+    const b = await makeMember('invite-series-fill-b@example.org');
+    const prog = await makeProgramme({
+      seriesName: 'Series Fill Test',
+      dates: [sessionInFuture('monday', 3), sessionInFuture('monday', 4), sessionInFuture('monday', 5)],
+    });
+    const [s1, s2, s3] = prog.sessionIds as [string, string, string];
+    // a booked s1 and s2 with b while b was still a visitor; b has since joined.
+    const { visitor } = await createVisitorHandler(
+      fakeCallableRequest<CreateVisitorInput>({ displayName: 'Bee Before' }, { uid: a }),
+    );
+    for (const sessionId of [s1, s2]) {
+      await signUpWithVisitorHandler(
+        fakeCallableRequest<SignUpWithVisitorInput>({ scope: 'session', year: prog.year, sessionId, visitorId: visitor.id }, { uid: a }),
+      );
+    }
+    await db.doc(cp.visitor(visitor.id)).update({ promotedToMemberId: b });
+    const series = fakeCallableRequest<SendInviteInput>(
+      { scope: 'series', year: prog.year, seriesId: prog.seriesId, toMemberId: b },
+      { uid: a },
+    );
+
+    const result = await sendInviteHandler(series);
+    expect(result.invite.sessionIds).toEqual([s3]);
+
+    // The same bookings with an ordinary visitor (or someone else's) are still a conflict.
+    const c = await makeMember('invite-series-fill-c@example.org');
+    await expect(
+      sendInviteHandler(
+        fakeCallableRequest<SendInviteInput>({ scope: 'series', year: prog.year, seriesId: prog.seriesId, toMemberId: c }, { uid: a }),
+      ),
+    ).rejects.toMatchObject({ code: 'failed-precondition', message: expect.stringContaining('Already committed on') });
+  });
+
+  it('series scope says so when every session is already booked with that person', async () => {
+    const a = await makeMember('invite-series-full-a@example.org');
+    const b = await makeMember('invite-series-full-b@example.org', { firstName: 'Bee', lastName: 'Before' });
+    const prog = await makeProgramme({ seriesName: 'Series Full Test', dates: [sessionInFuture('monday', 3)] });
+    const { visitor } = await createVisitorHandler(
+      fakeCallableRequest<CreateVisitorInput>({ displayName: 'Bee Before' }, { uid: a }),
+    );
+    await signUpWithVisitorHandler(
+      fakeCallableRequest<SignUpWithVisitorInput>(
+        { scope: 'session', year: prog.year, sessionId: prog.sessionIds[0]!, visitorId: visitor.id },
+        { uid: a },
+      ),
+    );
+    await db.doc(cp.visitor(visitor.id)).update({ promotedToMemberId: b });
+
+    await expect(
+      sendInviteHandler(
+        fakeCallableRequest<SendInviteInput>({ scope: 'series', year: prog.year, seriesId: prog.seriesId, toMemberId: b }, { uid: a }),
+      ),
+    ).rejects.toMatchObject({
+      code: 'failed-precondition',
+      message: 'You are already booked with Bee Before for every session in this series.',
+    });
   });
 
   it('rejects the 31st invite in a day with resource-exhausted', async () => {
