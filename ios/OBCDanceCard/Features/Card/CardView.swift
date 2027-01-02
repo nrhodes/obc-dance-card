@@ -69,6 +69,8 @@ struct CardView: View {
     @EnvironmentObject private var router: Router
     @EnvironmentObject private var clubs: ClubsModel
     @EnvironmentObject private var otherClubs: OtherClubsDataStore
+    @EnvironmentObject private var invites: InvitesStore
+    @EnvironmentObject private var otherInvites: OtherClubsInvitesStore
     @StateObject private var teamsModel = CardTeamsModel()
 
     @State private var pastOpen = false
@@ -97,8 +99,16 @@ struct CardView: View {
         clubs.shownClubIds.isEmpty ? [clubs.currentClubId] : clubs.shownClubIds
     }
 
+    /// Each carries the person's pending invites at that club, so a booking
+    /// made with someone before they joined reads "waiting for them to
+    /// confirm" until they answer (plan §21 B15.1).
     private var slices: [ClubSlice] {
-        shownIds.compactMap { $0 == clubs.currentClubId ? currentSlice : otherClubs.slice($0) }
+        shownIds.compactMap { clubId -> ClubSlice? in
+            if clubId == clubs.currentClubId { return currentSlice.withOutgoingInvites(invites.outgoing) }
+            return otherClubs.slice(clubId)?.withOutgoingInvites(
+                otherInvites.outgoing.filter { $0.clubId == clubId }.map(\.invite)
+            )
+        }
     }
 
     private var waiting: Bool {

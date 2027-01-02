@@ -71,6 +71,7 @@ struct SessionView: View {
     @EnvironmentObject private var directory: MembersDirectoryStore
     @EnvironmentObject private var visitorsStore: VisitorsStore
     @EnvironmentObject private var memberInvitations: MemberInvitationsStore
+    @EnvironmentObject private var invites: InvitesStore
     @EnvironmentObject private var teamsStore: TeamsStore
     @StateObject private var model = SessionEntriesModel()
 
@@ -120,6 +121,19 @@ struct SessionView: View {
     private var ownEntry: Entry? {
         guard !selfId.isEmpty else { return nil }
         return model.entries.first { $0.memberId == selfId }
+    }
+
+    /// What follows a pair's names when the second is not a member: "(visitor)",
+    /// or for your own booking with someone who has since joined, that they
+    /// are yet to confirm.
+    private func visitorMarker(_ pair: PairRow) -> String {
+        guard pair.isVisitor else { return "" }
+        return ownAwaitingConfirmation && pair.aMemberId == selfId ? " (waiting to confirm)" : " (visitor)"
+    }
+
+    /// Booked with someone before they joined, who has not confirmed it yet (plan §21 B15.1).
+    private var ownAwaitingConfirmation: Bool {
+        ownEntry.map { CardLogic.awaitsJoinerConfirmation(invites.outgoing, $0) } ?? false
     }
 
     private var seriesTeams: [Team] {
@@ -222,7 +236,10 @@ struct SessionView: View {
                 Section { Text(error.message).foregroundStyle(.secondary) }
             }
 
-            if let ownEntry, let summary = Roster.describeOwnEntry(ownEntry, teams: seriesTeams) {
+            if let ownEntry,
+               let summary = Roster.describeOwnEntry(
+                   ownEntry, teams: seriesTeams, awaitingConfirmation: ownAwaitingConfirmation
+               ) {
                 Section { Text(summary).font(.body.weight(.medium)) }
             }
 
@@ -307,7 +324,7 @@ struct SessionView: View {
             if !isTeamsSeries {
                 ForEach(roster.pairs) { pair in
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("\(pair.aName) & \(pair.bName)\(pair.isVisitor ? " (visitor)" : "")")
+                        Text("\(pair.aName) & \(pair.bName)\(visitorMarker(pair))")
                         if let sub = pair.substitute {
                             Text("sub: \(sub.name) for \(sub.coveredName)")
                                 .font(.subheadline).foregroundStyle(.secondary)

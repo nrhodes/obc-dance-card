@@ -149,6 +149,14 @@ final class RosterTests: XCTestCase {
             ), teams: []),
             "You: confirmed with Bob Visitor (visitor)"
         )
+        // Booked before they joined, and asked to confirm since (plan §21 B15.1).
+        XCTAssertEqual(
+            Roster.describeOwnEntry(Fx.entry(
+                status: .confirmed,
+                partner: .visitor(visitorId: "v1", displayName: "Bob Visitor")
+            ), teams: [], awaitingConfirmation: true),
+            "You: booked with Bob Visitor—they've joined and been asked to confirm"
+        )
         XCTAssertEqual(
             Roster.describeOwnEntry(Fx.entry(
                 status: .confirmed,
@@ -197,6 +205,13 @@ final class CardLogicTests: XCTestCase {
                 partner: .visitor(visitorId: "v1", displayName: "Bob Visitor")
             )),
             "with Bob Visitor (visitor)"
+        )
+        XCTAssertEqual(
+            CardLogic.describeStatus(Fx.entry(
+                status: .confirmed,
+                partner: .visitor(visitorId: "v1", displayName: "Bob Visitor")
+            ), awaitingConfirmation: true),
+            "with Bob Visitor—waiting for them to confirm"
         )
         XCTAssertEqual(
             CardLogic.describeStatus(Fx.entry(

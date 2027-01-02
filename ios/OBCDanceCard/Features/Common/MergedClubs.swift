@@ -23,6 +23,17 @@ struct ClubSlice {
     var sessions: [Session]
     var entries: [Entry]
     var teams: [Team]
+    /// The signed-in person's own pending invites at this club, when known.
+    /// They tell a booking made with someone before they joined, and not yet
+    /// confirmed by them, from an ordinary visitor booking (plan §21 B15.1).
+    var outgoingInvites: [Invite] = []
+
+    /// The same club with the person's pending invites at it attached.
+    func withOutgoingInvites(_ invites: [Invite]) -> ClubSlice {
+        var copy = self
+        copy.outgoingInvites = invites
+        return copy
+    }
 
     /// The same club with only the entries `keep` accepts (upcoming, or past).
     func filteringEntries(_ keep: (Entry) -> Bool) -> ClubSlice {
@@ -170,7 +181,8 @@ enum MergedLogic {
                 sessions: slice.sessions,
                 series: slice.series,
                 weekdays: slice.weekdays,
-                teams: slice.teams
+                teams: slice.teams,
+                outgoing: slice.outgoingInvites
             ))
         }
 
@@ -249,7 +261,10 @@ enum MergedLogic {
         }
         let seeking = entry.status == .lookingForPartner || entry.status == .available
         guard Overview.isBookedEntry(entry) || seeking else { return nil }
-        return CardLogic.describeStatus(entry, teams: slice.teams)
+        return CardLogic.describeStatus(
+            entry, teams: slice.teams,
+            awaitingConfirmation: CardLogic.awaitsJoinerConfirmation(slice.outgoingInvites, entry)
+        )
     }
 
     private static func mergeCells(_ cells: [(slice: ClubSlice, cell: Overview.MonthDayCell)], clashes: Clashes) -> Overview.MonthDayCell {
